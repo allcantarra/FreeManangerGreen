@@ -171,6 +171,25 @@ fn is_qualifying_competition(competition: &League) -> bool {
     competition.rules.format == CompetitionFormat::LeagueTable
 }
 
+/// Retire this cup's one-shot competitions the same way
+/// `end_of_season::regenerate_competitions_for_new_season` retires the World
+/// Cup's: drop the finals outright once played (the champion is already
+/// recorded in `world_history`, nothing else reads the finished bracket),
+/// and drop a qualifying campaign once its season has passed too — but keep
+/// one still in progress (its finals still ahead) across the rollover.
+pub fn retire_finished_competitions(
+    game: &mut Game,
+    config: &ContinentalCupConfig,
+    kickoff_year: u32,
+) {
+    game.competitions.retain(|competition| {
+        if !is_continental_cup_competition(competition, config) {
+            return true;
+        }
+        is_qualifying_competition(competition) && competition.season > kickoff_year
+    });
+}
+
 /// Confederation member nation codes, filtered from every nation the game
 /// knows about (`nations::all_nations`) rather than just the World Cup's
 /// smaller curated `NATION_CATALOG` — a Euro qualifying campaign needs a
@@ -857,6 +876,44 @@ mod tests {
         assert!(
             finals_2032.participant_ids.contains(&host_team_id),
             "the awarded host auto-qualifies into the field it wouldn't otherwise reach"
+        );
+    }
+
+    #[test]
+    fn retire_finished_competitions_drops_a_played_finals_but_keeps_an_in_progress_qualifying() {
+        let mut game = empty_game();
+        let config = copa_america_config();
+        let mut rng = StdRng::seed_from_u64(3);
+
+        schedule_continental_cup_finals_if_due(
+            &mut game,
+            Utc.with_ymd_and_hms(2028, 6, 10, 0, 0, 0).unwrap(),
+            &config,
+        );
+        play_every_due_fixture(&mut game, &config, &mut rng);
+        assert!(
+            game.competitions.iter().any(|c| is_continental_cup_competition(c, &config)),
+            "sanity: the played-out 2028 finals is still sitting in game.competitions"
+        );
+
+        // Rolling into the 2029 season should retire the finished 2028 finals.
+        retire_finished_competitions(&mut game, &config, 2029);
+        assert!(
+            !game.competitions.iter().any(|c| is_continental_cup_competition(c, &config)),
+            "a finished finals competition is retired once its season has passed"
+        );
+
+        // An in-progress Euro qualifying campaign (its finals still ahead)
+        // must survive the same rollover.
+        let euro = euro_config();
+        let window_open = Utc.with_ymd_and_hms(2027, 9, 9, 0, 0, 0).unwrap();
+        schedule_continental_cup_qualifying_if_due(&mut game, window_open, &euro);
+        assert!(game.competitions.iter().any(|c| is_continental_cup_competition(c, &euro)));
+
+        retire_finished_competitions(&mut game, &euro, 2027);
+        assert!(
+            game.competitions.iter().any(|c| is_continental_cup_competition(c, &euro)),
+            "a qualifying campaign whose cup year is still ahead survives the rollover"
         );
     }
 

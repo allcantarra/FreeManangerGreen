@@ -582,6 +582,17 @@ fn regenerate_competitions_for_new_season(
             || crate::world_cup::is_world_cup_playoff(competition))
             && competition.season > kickoff_year
     });
+    // Euro/Copa América are one-shot competitions too, retired the same way.
+    crate::continental_cup::retire_finished_competitions(
+        game,
+        &crate::continental_cup::euro_config(),
+        kickoff_year,
+    );
+    crate::continental_cup::retire_finished_competitions(
+        game,
+        &crate::continental_cup::copa_america_config(),
+        kickoff_year,
+    );
     let remaining_ids: std::collections::HashSet<String> = game
         .competitions
         .iter()
