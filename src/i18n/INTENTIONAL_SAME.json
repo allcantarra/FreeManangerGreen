@@ -525,7 +525,8 @@
     "nations.sn",
     "worldEditor.competitionFormat",
     "hallOfFameWorld.timesCount",
-    "hallOfFameWorld.copaAmericaEdition"
+    "hallOfFameWorld.copaAmericaEdition",
+    "tournaments.competitions.copaAmerica"
   ],
   "cs": [
     "dashboard.recapTransferLine",

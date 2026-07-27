@@ -1583,7 +1583,11 @@
       "firstDivision": "{{country}} Erste Division",
       "secondDivision": "{{country}} Zweite Division",
       "nationalCup": "{{country}} Pokal",
-      "continentalChampionsCup": "Kontinentaler Meisterpokal"
+      "continentalChampionsCup": "Kontinentaler Meisterpokal",
+      "euro": "EM {{year}}",
+      "euroQualifying": "EM-Qualifikation {{year}}",
+      "copaAmerica": "Copa América {{year}}",
+      "copaAmericaQualifying": "Copa-América-Qualifikation {{year}}"
     }
   },
   "news": {
@@ -3363,6 +3367,14 @@
       "loanBuyOptionExercised": {
         "subject": "Kaufoption gezogen: {{player}}",
         "body": "Die Kaufoption für {{player}} wurde für {{fee}} gezogen. Aus der Leihe wird nun ein fester Transfer."
+      },
+      "euroChampion": {
+        "subject": "{{nation}} gewinnt die EM {{year}}!",
+        "body": "{{nation}} wurde bei der EM {{year}} zum Europameister gekrönt.\n\nEine goldene Generation schreibt sich in die Geschichte des Turniers ein."
+      },
+      "copaAmericaChampion": {
+        "subject": "{{nation}} gewinnt die Copa América {{year}}!",
+        "body": "{{nation}} wurde bei der Copa América {{year}} zum Meister Südamerikas gekrönt.\n\nDie größte Rivalität des Kontinents hat einen neuen König."
       }
     },
     "news": {
@@ -3527,6 +3539,22 @@
       "worldCupHostChosen": {
         "headline": "{{nation}} richtet die WM {{year}} aus",
         "body": "{{nation}} hat den Zuschlag für die Weltmeisterschaft {{year}} erhalten. Die ganze Nation beginnt den Countdown zum größten Fest des Fußballs."
+      },
+      "euroChampion": {
+        "headline": "{{nation}} Ist Europameister",
+        "body": "{{nation}} hat die EM {{year}} gewonnen und sich den größten Titel des Kontinents gesichert. Ein Triumph, den die Nation jahrelang feiern wird."
+      },
+      "copaAmericaChampion": {
+        "headline": "{{nation}} Zum Champion Südamerikas Gekrönt",
+        "body": "{{nation}} hat die Copa América {{year}} gewonnen, den ältesten internationalen Titel des Fußballs. Eine historische Nacht für die Champions."
+      },
+      "euroHostChosen": {
+        "headline": "{{nation}} Richtet die EM {{year}} Aus",
+        "body": "{{nation}} wurde als Gastgeber der EM {{year}} gewählt. Die Vorbereitungen für das größte Fußballfest Europas beginnen."
+      },
+      "copaAmericaHostChosen": {
+        "headline": "{{nation}} Richtet die Copa América {{year}} Aus",
+        "body": "{{nation}} hat sich das Recht gesichert, die Copa América {{year}} auszurichten, den ältesten und stolzesten Wettbewerb Südamerikas."
       }
     },
     "competition": {

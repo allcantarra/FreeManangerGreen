@@ -1615,7 +1615,11 @@
       "firstDivision": "Primera División de {{country}}",
       "secondDivision": "Segunda División de {{country}}",
       "nationalCup": "Copa de {{country}}",
-      "continentalChampionsCup": "Copa Continental de Campeones"
+      "continentalChampionsCup": "Copa Continental de Campeones",
+      "euro": "Eurocopa {{year}}",
+      "euroQualifying": "Clasificación para la Eurocopa {{year}}",
+      "copaAmerica": "Copa América {{year}}",
+      "copaAmericaQualifying": "Clasificación para la Copa América {{year}}"
     }
   },
   "news": {
@@ -3395,6 +3399,14 @@
       "loanBuyOptionExercised": {
         "subject": "Opción de compra ejercida: {{player}}",
         "body": "La opción de compra de {{player}} se ha ejercido por {{fee}}. La cesión pasa a ser un fichaje definitivo."
+      },
+      "euroChampion": {
+        "subject": "¡{{nation}} gana la Eurocopa {{year}}!",
+        "body": "{{nation}} se ha coronado campeón de Europa en la Eurocopa {{year}}.\n\nUna generación dorada graba su nombre en la historia del torneo."
+      },
+      "copaAmericaChampion": {
+        "subject": "¡{{nation}} gana la Copa América {{year}}!",
+        "body": "{{nation}} se ha coronado campeón de Sudamérica en la Copa América {{year}}.\n\nLa mayor rivalidad del continente tiene un nuevo rey."
       }
     },
     "news": {
@@ -3559,6 +3571,22 @@
       "worldCupHostChosen": {
         "headline": "{{nation}} será la sede del Mundial {{year}}",
         "body": "{{nation}} ha ganado el derecho a organizar la Copa del Mundo {{year}}. Todo el país comienza la cuenta atrás para la mayor fiesta del fútbol."
+      },
+      "euroChampion": {
+        "headline": "{{nation}} Es Campeón de Europa",
+        "body": "{{nation}} ha ganado la Eurocopa {{year}}, el mayor trofeo del continente. Un triunfo que el país celebrará durante años."
+      },
+      "copaAmericaChampion": {
+        "headline": "{{nation}} Se Corona Reina de Sudamérica",
+        "body": "{{nation}} ha ganado la Copa América {{year}}, el trofeo internacional más antiguo del fútbol. Una noche histórica para los campeones."
+      },
+      "euroHostChosen": {
+        "headline": "{{nation}} Será Sede de la Eurocopa {{year}}",
+        "body": "{{nation}} ha sido elegida para organizar la Eurocopa {{year}}. Comienzan los preparativos para la mayor fiesta del fútbol europeo."
+      },
+      "copaAmericaHostChosen": {
+        "headline": "{{nation}} Será Sede de la Copa América {{year}}",
+        "body": "{{nation}} ha ganado el derecho de organizar la Copa América {{year}}, la competición más antigua y orgullosa de Sudamérica."
       }
     },
     "competition": {

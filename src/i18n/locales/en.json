@@ -1583,7 +1583,11 @@
       "firstDivision": "{{country}} First Division",
       "secondDivision": "{{country}} Second Division",
       "nationalCup": "{{country}} Cup",
-      "continentalChampionsCup": "Continental Champions Cup"
+      "continentalChampionsCup": "Continental Champions Cup",
+      "euro": "UEFA Euro {{year}}",
+      "euroQualifying": "Euro Qualifying {{year}}",
+      "copaAmerica": "{{year}} Copa América",
+      "copaAmericaQualifying": "Copa América Qualifying {{year}}"
     }
   },
   "news": {
@@ -3359,6 +3363,14 @@
       "loanBuyOptionExercised": {
         "subject": "Loan Buy Option Exercised: {{player}}",
         "body": "The purchase option for {{player}} has been exercised for {{fee}}. The loan is now a permanent transfer."
+      },
+      "euroChampion": {
+        "subject": "{{nation}} win Euro {{year}}!",
+        "body": "{{nation}} have been crowned European champions at Euro {{year}}.\n\nA golden generation etches its name into the tournament's history."
+      },
+      "copaAmericaChampion": {
+        "subject": "{{nation}} win the {{year}} Copa América!",
+        "body": "{{nation}} have been crowned champions of South America at the {{year}} Copa América.\n\nA continent's greatest rivalry has a new king."
       }
     },
     "news": {
@@ -3523,6 +3535,22 @@
       "worldCupHostChosen": {
         "headline": "{{nation}} Will Host the {{year}} World Cup",
         "body": "{{nation}} has won the right to stage the {{year}} World Cup. The whole nation begins the countdown to football's greatest festival."
+      },
+      "euroChampion": {
+        "headline": "{{nation}} Are European Champions",
+        "body": "{{nation}} have won Euro {{year}}, claiming the continent's greatest prize. A triumph the nation will celebrate for years."
+      },
+      "copaAmericaChampion": {
+        "headline": "{{nation}} Crowned Kings of South America",
+        "body": "{{nation}} have won the {{year}} Copa América, the oldest international trophy in football. A famous night for the champions."
+      },
+      "euroHostChosen": {
+        "headline": "{{nation}} Will Host Euro {{year}}",
+        "body": "{{nation}} has been chosen to stage Euro {{year}}. Preparations for the continent's biggest football festival begin."
+      },
+      "copaAmericaHostChosen": {
+        "headline": "{{nation}} Will Host the {{year}} Copa América",
+        "body": "{{nation}} has won the right to stage the {{year}} Copa América, South America's oldest and proudest competition."
       }
     },
     "competition": {

@@ -1583,7 +1583,11 @@
       "firstDivision": "{{country}} — 1. liga",
       "secondDivision": "{{country}} — 2. liga",
       "nationalCup": "{{country}} — pohár",
-      "continentalChampionsCup": "Kontinentální Liga mistrů"
+      "continentalChampionsCup": "Kontinentální Liga mistrů",
+      "euro": "ME {{year}}",
+      "euroQualifying": "Kvalifikace na ME {{year}}",
+      "copaAmerica": "Copa América {{year}}",
+      "copaAmericaQualifying": "Kvalifikace na Copa América {{year}}"
     }
   },
   "news": {
@@ -3360,6 +3364,14 @@
       "loanBuyOptionExercised": {
         "subject": "Uplatněna opce na odkup z hostování: {{player}}",
         "body": "Opce na odkup hráče {{player}} byla uplatněna za částku {{fee}}. Hostování se nyní mění v trvalý přestup."
+      },
+      "euroChampion": {
+        "subject": "{{nation}} vyhrává ME {{year}}!",
+        "body": "{{nation}} byla korunována mistrem Evropy na ME {{year}}.\n\nZlatá generace se zapisuje do historie turnaje."
+      },
+      "copaAmericaChampion": {
+        "subject": "{{nation}} vyhrává Copa América {{year}}!",
+        "body": "{{nation}} byla korunována mistrem Jižní Ameriky na Copa América {{year}}.\n\nNejvětší rivalita kontinentu má nového krále."
       }
     },
     "news": {
@@ -3524,6 +3536,22 @@
       "worldCupHostChosen": {
         "headline": "Mistrovství světa {{year}} bude hostit {{nation}}",
         "body": "Země {{nation}} získala právo pořádat Mistrovství světa {{year}}. Celý národ začíná odpočítávat dny do zahájení největšího fotbalového svátku."
+      },
+      "euroChampion": {
+        "headline": "{{nation}} Je Mistrem Evropy",
+        "body": "{{nation}} vyhrála ME {{year}} a získala největší trofej kontinentu. Triumf, který bude národ oslavovat celá léta."
+      },
+      "copaAmericaChampion": {
+        "headline": "{{nation}} Korunována Královnou Jižní Ameriky",
+        "body": "{{nation}} vyhrála Copa América {{year}}, nejstarší mezinárodní trofej fotbalu. Historická noc pro šampiony."
+      },
+      "euroHostChosen": {
+        "headline": "{{nation}} Bude Hostit ME {{year}}",
+        "body": "{{nation}} byla vybrána jako pořadatel ME {{year}}. Začínají přípravy na největší fotbalovou slavnost Evropy."
+      },
+      "copaAmericaHostChosen": {
+        "headline": "{{nation}} Bude Hostit Copa América {{year}}",
+        "body": "{{nation}} získala právo pořádat Copa América {{year}}, nejstarší a nejváženější soutěž Jižní Ameriky."
       }
     },
     "competition": {

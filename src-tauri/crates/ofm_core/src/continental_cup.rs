@@ -20,8 +20,10 @@ use domain::league::{
 };
 use domain::message::{InboxMessage, MessageCategory, MessagePriority};
 use domain::news::{NewsArticle, NewsCategory};
-use domain::world_history::{CopaAmericaChampionRecord, EuroChampionRecord};
-use rand::Rng;
+use domain::world_history::{
+    CopaAmericaChampionRecord, CopaAmericaHostRecord, EuroChampionRecord, EuroHostRecord,
+};
+use rand::{Rng, RngExt};
 
 use crate::game::Game;
 use crate::group_stage::GroupStageConfig;
@@ -185,6 +187,21 @@ fn national_team_id_of(code: &str) -> String {
     crate::world_cup::national_team_id(code)
 }
 
+/// The confirmed host nation code for this cup's `year`, if one has been
+/// awarded — dispatches to the right `WorldHistoryArchive` field.
+fn continental_cup_host_for_year(
+    game: &Game,
+    config: &ContinentalCupConfig,
+    year: u32,
+) -> Option<String> {
+    match config.kind {
+        ContinentalCupKind::Euro => game.world_history.euro_host(year).map(str::to_string),
+        ContinentalCupKind::CopaAmerica => {
+            game.world_history.copa_america_host(year).map(str::to_string)
+        }
+    }
+}
+
 /// Fires once, on the season's first international window (the same day
 /// `national_team::international_window_dates` opens on), the season before
 /// a cup with a qualifying phase (Euro) is due — kicking off its campaign.
@@ -238,7 +255,7 @@ pub fn schedule_continental_cup_finals_if_due(
     if game
         .competitions
         .iter()
-        .any(|competition| is_continental_cup_competition(competition, config))
+        .any(|competition| is_finals_competition(competition, config, year))
     {
         return false;
     }
@@ -355,6 +372,21 @@ fn schedule_continental_cup_finals(
         crate::world_cup::prepare_national_squads(game, &guest_codes);
         let ranked_guests = crate::world_cup::ranked_field(game, &guest_codes);
         field.extend(ranked_guests.into_iter().take(config.guest_count));
+    }
+
+    // The host auto-qualifies: ensure it is in the field, displacing the
+    // weakest entrant (by ranking) if the field is already full so the size
+    // stays constant — mirrors `world_cup::schedule_world_cup_with_field`.
+    if let Some(host_code) = continental_cup_host_for_year(game, config, year as u32)
+        && !field.iter().any(|code| code == &host_code)
+    {
+        if field.len() >= config.finalist_count
+            && let Some(weakest) = crate::world_cup::ranked_field(game, &field).pop()
+            && let Some(position) = field.iter().position(|code| code == &weakest)
+        {
+            field.remove(position);
+        }
+        field.push(host_code);
     }
 
     field.truncate(config.finalist_count);
@@ -531,7 +563,7 @@ fn process_continental_cup_fixtures_due_except(
         }
 
         maybe_advance_qualifying_to_finals(game, competition_index, config, today);
-        announce_continental_champion_if_decided(game, competition_index, config, today);
+        announce_continental_champion_if_decided(game, competition_index, config, today, rng);
     }
     simulated
 }
@@ -541,6 +573,7 @@ fn announce_continental_champion_if_decided(
     competition_index: usize,
     config: &ContinentalCupConfig,
     today: &str,
+    rng: &mut impl Rng,
 ) {
     let competition = &game.competitions[competition_index];
     if competition.rules.format != CompetitionFormat::GroupAndKnockout {
@@ -625,6 +658,88 @@ fn announce_continental_champion_if_decided(
             .with_i18n(headline_key, news_body_key, "be.source.footballHerald", params),
         );
     }
+
+    award_next_continental_cup_host(game, config, year, today, rng);
+}
+
+/// After this cup's final is decided, award the next edition's host if one
+/// isn't already known — mirrors `world_cup::award_next_world_cup_host`, but
+/// the shortlist is confederation members only (Euro/Copa América are hosted
+/// within their own confederation) and the recent-host exclusion window is
+/// shorter (12 years / 3 editions instead of 24 / 6), since the candidate
+/// pool is far smaller than the World Cup's worldwide field.
+fn award_next_continental_cup_host(
+    game: &mut Game,
+    config: &ContinentalCupConfig,
+    played_year: u32,
+    today: &str,
+    rng: &mut impl Rng,
+) {
+    let next_year = played_year + 4;
+    if continental_cup_host_for_year(game, config, next_year).is_some() {
+        return;
+    }
+    let mut recent: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for year in next_year.saturating_sub(12)..next_year {
+        if let Some(code) = continental_cup_host_for_year(game, config, year) {
+            recent.insert(code);
+        }
+    }
+    let candidates: Vec<String> = confederation_nation_codes(config.confederation)
+        .into_iter()
+        .filter(|code| !recent.contains(code))
+        .collect();
+    let shortlist = crate::world_cup::ranked_field(game, &candidates);
+    if shortlist.is_empty() {
+        return;
+    }
+    let shortlist_len = shortlist.len().min(4);
+    let chosen = shortlist[rng.random_range(0..shortlist_len)].clone();
+    let nation_name = nations::nation_display_name(&chosen);
+
+    match config.kind {
+        ContinentalCupKind::Euro => game.world_history.record_euro_host(EuroHostRecord {
+            year: next_year,
+            nation_code: chosen.clone(),
+            nation_name: nation_name.clone(),
+        }),
+        ContinentalCupKind::CopaAmerica => {
+            game.world_history.record_copa_america_host(CopaAmericaHostRecord {
+                year: next_year,
+                nation_code: chosen.clone(),
+                nation_name: nation_name.clone(),
+            })
+        }
+    }
+
+    let host_id = format!("{}host_{next_year}", config.id_prefix);
+    if game.news.iter().any(|article| article.id == host_id) {
+        return;
+    }
+    let mut params = std::collections::HashMap::new();
+    params.insert("nation".to_string(), nation_name);
+    params.insert("year".to_string(), next_year.to_string());
+    let (headline_key, body_key) = match config.kind {
+        ContinentalCupKind::Euro => (
+            "be.news.euroHostChosen.headline",
+            "be.news.euroHostChosen.body",
+        ),
+        ContinentalCupKind::CopaAmerica => (
+            "be.news.copaAmericaHostChosen.headline",
+            "be.news.copaAmericaHostChosen.body",
+        ),
+    };
+    game.news.push(
+        NewsArticle::new(
+            host_id,
+            String::new(),
+            String::new(),
+            String::new(),
+            today.to_string(),
+            NewsCategory::Editorial,
+        )
+        .with_i18n(headline_key, body_key, "be.source.footballHerald", params),
+    );
 }
 
 #[cfg(test)]
@@ -704,6 +819,45 @@ mod tests {
         assert!(finals.knockout_rounds.iter().all(|round| round.completed));
         assert_eq!(game.world_history.copa_america_champions.len(), 1);
         assert!(game.messages.iter().any(|m| m.id.starts_with("copa-america-champion_")));
+    }
+
+    #[test]
+    fn copa_america_awards_next_host_and_auto_qualifies_it() {
+        let mut game = empty_game();
+        let config = copa_america_config();
+        let mut rng = StdRng::seed_from_u64(21);
+
+        schedule_continental_cup_finals_if_due(
+            &mut game,
+            Utc.with_ymd_and_hms(2028, 6, 10, 0, 0, 0).unwrap(),
+            &config,
+        );
+        play_every_due_fixture(&mut game, &config, &mut rng);
+
+        // The 2032 edition's host is awarded once 2028's champion is decided.
+        let host = game
+            .world_history
+            .copa_america_hosts
+            .iter()
+            .find(|record| record.year == 2032)
+            .expect("next host awarded after the final");
+        let host_code = host.nation_code.clone();
+
+        schedule_continental_cup_finals_if_due(
+            &mut game,
+            Utc.with_ymd_and_hms(2032, 6, 10, 0, 0, 0).unwrap(),
+            &config,
+        );
+        let finals_2032 = game
+            .competitions
+            .iter()
+            .find(|c| c.id == finals_id(&config, 2032))
+            .expect("2032 finals scheduled");
+        let host_team_id = national_team_id_of(&host_code);
+        assert!(
+            finals_2032.participant_ids.contains(&host_team_id),
+            "the awarded host auto-qualifies into the field it wouldn't otherwise reach"
+        );
     }
 
     #[test]

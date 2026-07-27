@@ -1583,7 +1583,11 @@
       "firstDivision": "Première Division de {{country}}",
       "secondDivision": "Deuxième Division de {{country}}",
       "nationalCup": "Coupe de {{country}}",
-      "continentalChampionsCup": "Coupe Continentale des Champions"
+      "continentalChampionsCup": "Coupe Continentale des Champions",
+      "euro": "Euro {{year}}",
+      "euroQualifying": "Qualifications à l'Euro {{year}}",
+      "copaAmerica": "Copa América {{year}}",
+      "copaAmericaQualifying": "Qualifications à la Copa América {{year}}"
     }
   },
   "news": {
@@ -3363,6 +3367,14 @@
       "loanBuyOptionExercised": {
         "subject": "Option d'achat levée : {{player}}",
         "body": "L'option d'achat de {{player}} a été levée pour {{fee}}. Le prêt devient un transfert définitif."
+      },
+      "euroChampion": {
+        "subject": "{{nation}} remporte l'Euro {{year}} !",
+        "body": "{{nation}} a été sacrée championne d'Europe à l'Euro {{year}}.\n\nUne génération dorée grave son nom dans l'histoire du tournoi."
+      },
+      "copaAmericaChampion": {
+        "subject": "{{nation}} remporte la Copa América {{year}} !",
+        "body": "{{nation}} a été sacrée championne d'Amérique du Sud à la Copa América {{year}}.\n\nLa plus grande rivalité du continent a un nouveau roi."
       }
     },
     "news": {
@@ -3527,6 +3539,22 @@
       "worldCupHostChosen": {
         "headline": "{{nation}} accueillera la Coupe du Monde {{year}}",
         "body": "{{nation}} a obtenu le droit d'organiser la Coupe du Monde {{year}}. Tout un pays entame le compte à rebours vers la plus grande fête du football."
+      },
+      "euroChampion": {
+        "headline": "{{nation}} Est Championne d'Europe",
+        "body": "{{nation}} a remporté l'Euro {{year}}, le plus grand trophée du continent. Un triomphe que le pays célébrera pendant des années."
+      },
+      "copaAmericaChampion": {
+        "headline": "{{nation}} Sacrée Reine de l'Amérique du Sud",
+        "body": "{{nation}} a remporté la Copa América {{year}}, le plus vieux trophée international du football. Une soirée historique pour les champions."
+      },
+      "euroHostChosen": {
+        "headline": "{{nation}} Accueillera l'Euro {{year}}",
+        "body": "{{nation}} a été choisie pour organiser l'Euro {{year}}. Les préparatifs de la plus grande fête du football européen commencent."
+      },
+      "copaAmericaHostChosen": {
+        "headline": "{{nation}} Accueillera la Copa América {{year}}",
+        "body": "{{nation}} a obtenu le droit d'organiser la Copa América {{year}}, la plus ancienne et prestigieuse compétition d'Amérique du Sud."
       }
     },
     "competition": {

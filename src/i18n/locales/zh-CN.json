@@ -1583,7 +1583,11 @@
       "firstDivision": "{{country}}甲级联赛",
       "secondDivision": "{{country}}乙级联赛",
       "nationalCup": "{{country}}杯",
-      "continentalChampionsCup": "洲际冠军杯"
+      "continentalChampionsCup": "洲际冠军杯",
+      "euro": "{{year}} 欧洲杯",
+      "euroQualifying": "{{year}} 欧洲杯预选赛",
+      "copaAmerica": "{{year}} 美洲杯",
+      "copaAmericaQualifying": "{{year}} 美洲杯预选赛"
     }
   },
   "news": {
@@ -3360,6 +3364,14 @@
       "loanBuyOptionExercised": {
         "subject": "已执行买断选项:{{player}}",
         "body": "{{player}}的买断选项已按{{fee}}执行。这笔租借现已转为永久转会。"
+      },
+      "euroChampion": {
+        "subject": "{{nation}}夺得{{year}}欧洲杯冠军！",
+        "body": "{{nation}}在{{year}}欧洲杯上加冕欧洲冠军。\n\n黄金一代将自己的名字写进了赛事历史。"
+      },
+      "copaAmericaChampion": {
+        "subject": "{{nation}}夺得{{year}}美洲杯冠军！",
+        "body": "{{nation}}在{{year}}美洲杯上加冕南美冠军。\n\n这片大陆最激烈的对抗迎来了新王者。"
       }
     },
     "news": {
@@ -3524,6 +3536,22 @@
       "worldCupHostChosen": {
         "headline": "{{nation}}将主办{{year}}年世界杯",
         "body": "{{nation}}赢得了{{year}}年世界杯的主办权。全国上下开始为这场足球盛宴倒计时。"
+      },
+      "euroChampion": {
+        "headline": "{{nation}}荣膺欧洲冠军",
+        "body": "{{nation}}赢得了{{year}}欧洲杯，捧起了这片大陆最重要的奖杯。这份荣耀将被这个国家铭记多年。"
+      },
+      "copaAmericaChampion": {
+        "headline": "{{nation}}加冕南美之王",
+        "body": "{{nation}}赢得了{{year}}美洲杯，这是足球历史上最古老的国际奖杯。对冠军来说是历史性的一夜。"
+      },
+      "euroHostChosen": {
+        "headline": "{{nation}}将主办{{year}}欧洲杯",
+        "body": "{{nation}}被选为{{year}}欧洲杯的主办国，欧洲足球最大盛事的筹备工作就此展开。"
+      },
+      "copaAmericaHostChosen": {
+        "headline": "{{nation}}将主办{{year}}美洲杯",
+        "body": "{{nation}}赢得了主办{{year}}美洲杯的资格，这是南美洲最古老、最引以为傲的赛事。"
       }
     },
     "competition": {

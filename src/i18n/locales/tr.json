@@ -1583,7 +1583,11 @@
       "firstDivision": "{{country}} 1. Ligi",
       "secondDivision": "{{country}} 2. Ligi",
       "nationalCup": "{{country}} Kupası",
-      "continentalChampionsCup": "Kıtasal Şampiyonlar Kupası"
+      "continentalChampionsCup": "Kıtasal Şampiyonlar Kupası",
+      "euro": "{{year}} Avrupa Şampiyonası",
+      "euroQualifying": "{{year}} Avrupa Şampiyonası Elemeleri",
+      "copaAmerica": "{{year}} Copa América",
+      "copaAmericaQualifying": "{{year}} Copa América Elemeleri"
     }
   },
   "news": {
@@ -3359,6 +3363,14 @@
       "loanBuyOptionExercised": {
         "subject": "Kiralamada Satın Alma Opsiyonu Kullanıldı: {{player}}",
         "body": "{{player}} için satın alma opsiyonu {{fee}} bedelle kullanıldı. Kiralama artık kalıcı bir transfere dönüştü."
+      },
+      "euroChampion": {
+        "subject": "{{nation}} {{year}} Avrupa Şampiyonası'nı kazandı!",
+        "body": "{{nation}}, {{year}} Avrupa Şampiyonası'nda Avrupa şampiyonu oldu.\n\nAltın bir nesil adını turnuvanın tarihine yazdırıyor."
+      },
+      "copaAmericaChampion": {
+        "subject": "{{nation}} {{year}} Copa América'yı kazandı!",
+        "body": "{{nation}}, {{year}} Copa América'da Güney Amerika şampiyonu oldu.\n\nKıtanın en büyük rekabetinin yeni bir kralı var."
       }
     },
     "news": {
@@ -3523,6 +3535,22 @@
       "worldCupHostChosen": {
         "headline": "{{year}} Dünya Kupası'na {{nation}} Ev Sahipliği Yapacak",
         "body": "{{nation}}, {{year}} Dünya Kupası'nı düzenleme hakkını kazandı. Tüm ülke, futbolun en büyük şöleni için geri sayıma başlıyor."
+      },
+      "euroChampion": {
+        "headline": "{{nation}} Avrupa Şampiyonu",
+        "body": "{{nation}}, kıtanın en büyük kupasını kazanarak {{year}} Avrupa Şampiyonası'nı aldı. Ülkenin yıllarca kutlayacağı bir zafer."
+      },
+      "copaAmericaChampion": {
+        "headline": "{{nation}} Güney Amerika'nın Kralı Oldu",
+        "body": "{{nation}}, futbolun en eski uluslararası kupası olan {{year}} Copa América'yı kazandı. Şampiyonlar için tarihi bir gece."
+      },
+      "euroHostChosen": {
+        "headline": "{{nation}} {{year}} Avrupa Şampiyonası'na Ev Sahipliği Yapacak",
+        "body": "{{nation}}, {{year}} Avrupa Şampiyonası'na ev sahipliği yapmak üzere seçildi. Avrupa futbolunun en büyük şölenine hazırlıklar başlıyor."
+      },
+      "copaAmericaHostChosen": {
+        "headline": "{{nation}} {{year}} Copa América'ya Ev Sahipliği Yapacak",
+        "body": "{{nation}}, Güney Amerika'nın en eski ve en gururlu turnuvası olan {{year}} Copa América'ya ev sahipliği yapma hakkını kazandı."
       }
     },
     "competition": {
