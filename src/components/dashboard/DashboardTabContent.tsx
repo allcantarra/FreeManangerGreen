@@ -4,6 +4,7 @@ import HomeTab from "../home/HomeTab";
 import type { DashboardTabContentModel } from "./dashboardTabContentModel";
 
 const SquadTab = lazy(() => import("../squad/SquadTab"));
+const NationalTeamSquadTab = lazy(() => import("../nationalTeam/NationalTeamSquadTab"));
 const TacticsTab = lazy(() => import("../tactics/TacticsTab"));
 const TrainingTab = lazy(() => import("../training/TrainingTab"));
 const ScheduleTab = lazy(() => import("../schedule/ScheduleTab"));
@@ -87,6 +88,10 @@ export default function DashboardTabContent({
         sortState={squadListSortState}
         onSortStateChange={onSquadListSortChange}
       />
+    );
+  } else if (activeTab === "NationalTeam") {
+    content = (
+      <NationalTeamSquadTab gameState={gameState} onGameUpdate={onGameUpdate} />
     );
   } else if (activeTab === "Tactics") {
     content = (

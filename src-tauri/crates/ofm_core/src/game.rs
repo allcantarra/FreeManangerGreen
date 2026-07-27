@@ -107,6 +107,8 @@ pub struct Game {
     #[serde(default)]
     pub days_since_last_job_offer: Option<u32>,
     #[serde(default)]
+    pub days_since_last_national_team_offer: Option<u32>,
+    #[serde(default)]
     pub available_staff_market_last_activity_date: Option<String>,
     #[serde(default)]
     pub vacant_team_days: HashMap<String, u32>,
@@ -153,6 +155,7 @@ impl Game {
             board_objectives: vec![],
             season_context: SeasonContext::default(),
             days_since_last_job_offer: None,
+            days_since_last_national_team_offer: None,
             available_staff_market_last_activity_date: None,
             vacant_team_days: HashMap::new(),
             world_history: WorldHistoryArchive::default(),

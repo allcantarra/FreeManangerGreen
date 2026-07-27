@@ -153,7 +153,12 @@ fn build_league_season_standings(
         .collect()
 }
 
-fn upsert_team_history(game: &mut Game, season: u32, standings: &[StandingEntry]) {
+fn upsert_team_history(
+    game: &mut Game,
+    season: u32,
+    standings: &[StandingEntry],
+    teams_with_real_history: &std::collections::HashSet<String>,
+) {
     let standings_by_team: HashMap<&str, (u32, &StandingEntry)> = standings
         .iter()
         .enumerate()
@@ -161,6 +166,9 @@ fn upsert_team_history(game: &mut Game, season: u32, standings: &[StandingEntry]
         .collect();
 
     for team in game.teams.iter_mut() {
+        if teams_with_real_history.contains(&team.id) {
+            continue;
+        }
         let Some((league_position, standing)) = standings_by_team.get(team.id.as_str()) else {
             continue;
         };
@@ -175,6 +183,8 @@ fn upsert_team_history(game: &mut Game, season: u32, standings: &[StandingEntry]
             lost: standing.lost,
             goals_for: standing.goals_for,
             goals_against: standing.goals_against,
+            is_real: false,
+            competition_name: None,
         };
 
         if team
@@ -379,7 +389,30 @@ fn synthesize_player_season(
     }
 }
 
-fn upsert_player_career(game: &mut Game, season: u32, standings: &[StandingEntry]) {
+/// Youngest plausible age for a professional debut (real cases like Lamine
+/// Yamal's are 15) — a season where the player would be younger than this
+/// gets no fabricated career entry, so imported real players never end up
+/// with pro seasons predating their actual birth or childhood.
+const MIN_PRO_DEBUT_AGE: u32 = 15;
+
+/// Age at the END of `season` (a season "2020" runs into mid-2021), parsed
+/// from a "YYYY-MM-DD" date of birth. Unparsable dates default to a birth
+/// year old enough to never gate generation for synthetic/generic players.
+fn player_age_at_season_end(date_of_birth: &str, season: u32) -> u32 {
+    let birth_year: u32 = date_of_birth
+        .split('-')
+        .next()
+        .and_then(|y| y.parse().ok())
+        .unwrap_or(1990);
+    (season + 1).saturating_sub(birth_year)
+}
+
+fn upsert_player_career(
+    game: &mut Game,
+    season: u32,
+    standings: &[StandingEntry],
+    players_with_real_history: &std::collections::HashSet<String>,
+) {
     let played_by_team: HashMap<&str, u32> = standings
         .iter()
         .map(|standing| (standing.team_id.as_str(), standing.played))
@@ -391,12 +424,34 @@ fn upsert_player_career(game: &mut Game, season: u32, standings: &[StandingEntry
         .collect();
 
     for player in game.players.iter_mut() {
+        if players_with_real_history.contains(&player.id) {
+            // Real career already holds this season's real numbers (or
+            // doesn't, if the player wasn't active that year) — surface
+            // them into .stats so this season's awards can see real goals/
+            // assists/appearances instead of leaving the player with none.
+            // Never touch .career itself: it's already correct as loaded.
+            player.stats = player
+                .career
+                .iter()
+                .find(|entry| entry.season == season)
+                .map(|entry| domain::player::PlayerSeasonStats {
+                    appearances: entry.appearances,
+                    goals: entry.goals,
+                    assists: entry.assists,
+                    ..Default::default()
+                })
+                .unwrap_or_default();
+            continue;
+        }
         let Some(team_id) = player.team_id.as_deref() else {
             continue;
         };
         let Some(matches_played) = played_by_team.get(team_id).copied() else {
             continue;
         };
+        if player_age_at_season_end(&player.date_of_birth, season) < MIN_PRO_DEBUT_AGE {
+            continue;
+        }
 
         player.stats = synthesize_player_season(player, matches_played, season);
         player.career.retain(|entry| entry.season != season);
@@ -411,6 +466,8 @@ fn upsert_player_career(game: &mut Game, season: u32, standings: &[StandingEntry
             appearances: player.stats.appearances,
             goals: player.stats.goals,
             assists: player.stats.assists,
+            // Fabricated backstory — never present as real to the Hall of Fame.
+            is_real: false,
         };
 
         if player
@@ -430,6 +487,7 @@ fn upsert_player_career(game: &mut Game, season: u32, standings: &[StandingEntry
 
 fn map_player_award_entry(
     entry: Option<&crate::season_awards::AwardEntry>,
+    is_real: bool,
 ) -> Option<HistoricalPlayerAwardWinner> {
     entry.map(|entry| HistoricalPlayerAwardWinner {
         player_id: entry.player_id.clone(),
@@ -437,6 +495,7 @@ fn map_player_award_entry(
         team_id: entry.team_id.clone(),
         team_name: entry.team_name.clone(),
         value: entry.value,
+        is_real,
     })
 }
 
@@ -453,16 +512,38 @@ fn map_manager_award_entry(
     })
 }
 
-fn record_historical_awards(game: &mut Game, season: u32, awards: &SeasonAwards) {
+fn record_historical_awards(
+    game: &mut Game,
+    season: u32,
+    awards: &SeasonAwards,
+    players_with_real_history: &std::collections::HashSet<String>,
+) {
+    // Golden Boot / Assist King / Most Appearances can be backed by real
+    // career data (goals, assists, appearances) when the winner is a real
+    // player. Player/Young Player of the Season and Clean Sheet King need
+    // match ratings and goalkeeper clean sheets we have no real source for
+    // at all — always fabricated, however real the winner's career is.
+    let is_real_stat = |entry: Option<&crate::season_awards::AwardEntry>| {
+        entry.is_some_and(|e| players_with_real_history.contains(&e.player_id))
+    };
     game.world_history
         .record_season_awards(HistoricalSeasonAwardsRecord {
             season,
-            golden_boot: map_player_award_entry(awards.golden_boot.first()),
-            assist_king: map_player_award_entry(awards.assist_king.first()),
-            player_of_year: map_player_award_entry(awards.player_of_year.first()),
-            clean_sheet_king: map_player_award_entry(awards.clean_sheet_king.first()),
-            most_appearances: map_player_award_entry(awards.most_appearances.first()),
-            young_player: map_player_award_entry(awards.young_player.first()),
+            golden_boot: map_player_award_entry(
+                awards.golden_boot.first(),
+                is_real_stat(awards.golden_boot.first()),
+            ),
+            assist_king: map_player_award_entry(
+                awards.assist_king.first(),
+                is_real_stat(awards.assist_king.first()),
+            ),
+            player_of_year: map_player_award_entry(awards.player_of_year.first(), false),
+            clean_sheet_king: map_player_award_entry(awards.clean_sheet_king.first(), false),
+            most_appearances: map_player_award_entry(
+                awards.most_appearances.first(),
+                is_real_stat(awards.most_appearances.first()),
+            ),
+            young_player: map_player_award_entry(awards.young_player.first(), false),
             manager_of_season: map_manager_award_entry(awards.manager_of_season.first()),
         });
 }
@@ -511,15 +592,35 @@ pub fn generate_past_world_history(game: &mut Game, start_year: i32, history_dep
 
     prepare_seeded_managers(game, first_season as u32);
 
+    // Players imported with a real (authored) career already carry accurate
+    // past seasons — snapshotted once, before this loop ever runs, so the
+    // fabricator can tell "real data" apart from "history it generated a
+    // moment ago in an earlier iteration of this same loop".
+    let players_with_real_history: std::collections::HashSet<String> = game
+        .players
+        .iter()
+        .filter(|player| !player.career.is_empty())
+        .map(|player| player.id.clone())
+        .collect();
+    // Same idea for clubs: a team imported with a real past-season record
+    // (from actual league results) keeps it untouched instead of being
+    // overwritten by an invented Hall of Fame.
+    let teams_with_real_history: std::collections::HashSet<String> = game
+        .teams
+        .iter()
+        .filter(|team| !team.history.is_empty())
+        .map(|team| team.id.clone())
+        .collect();
+
     let original_date = game.clock.current_date;
     let original_league = game.league.clone();
 
     for season_year in first_season..start_year {
         let season = season_year as u32;
         let standings = build_historical_standings(game, season);
-        upsert_team_history(game, season, &standings);
+        upsert_team_history(game, season, &standings, &teams_with_real_history);
         upsert_manager_history(game, &standings);
-        upsert_player_career(game, season, &standings);
+        upsert_player_career(game, season, &standings, &players_with_real_history);
 
         game.clock.current_date = Utc
             .with_ymd_and_hms(season_year + 1, 5, 31, 0, 0, 0)
@@ -536,7 +637,7 @@ pub fn generate_past_world_history(game: &mut Game, start_year: i32, history_dep
         });
 
         let awards = crate::season_awards::compute_season_awards(game);
-        record_historical_awards(game, season, &awards);
+        record_historical_awards(game, season, &awards, &players_with_real_history);
         update_historical_rivalries(game, season, &standings);
         reset_player_stats(game);
     }
@@ -717,6 +818,8 @@ mod tests {
             lost: 8,
             goals_for: 64,
             goals_against: 36,
+            is_real: true,
+            competition_name: None,
         });
 
         let player = game
@@ -731,6 +834,7 @@ mod tests {
             appearances: 33,
             goals: 7,
             assists: 4,
+            is_real: true,
         });
 
         game.manager.career_history.push(ManagerCareerEntry {

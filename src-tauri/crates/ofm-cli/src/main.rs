@@ -2,8 +2,9 @@ use clap::{Parser, Subcommand, ValueEnum};
 use colored::Colorize;
 use comfy_table::{presets::UTF8_FULL, Table};
 use ofm_core::generator::{
-    export_directory_to_ofm, load_world_package, load_world_package_from_ofm,
-    read_package_manifest_from_ofm,
+    build_world_data_from_package, export_directory_to_ofm, load_world_package,
+    load_world_package_from_ofm, read_package_manifest_from_ofm, validate_definitions,
+    WorldValidationContext,
 };
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -316,6 +317,7 @@ const SCHEMA_TEAM: &str = r##"// Team entity — place inside teams/*.json in th
   },
   "playStyle": "Balanced",    // optional: "Balanced" | "Attacking" | "Defensive" | "Counter" | "Pressing"
   "stadiumName": "My Arena",  // optional
+  "stadiumCapacity": null,    // optional: fixed capacity; randomised (10k-80k) if omitted
   "reputationRange": [300, 900],      // optional: [min, max] 0-1000
   "financeRange": [500000, 10000000], // optional: [min, max] budget in euros
   "logo": null                // optional: relative path to logo image asset
@@ -330,14 +332,23 @@ const SCHEMA_PLAYER: &str = r##"// Player entity — place inside players/*.json
   "lastName": "Last",         // required
   "club": "club-id",          // required: team ID matching your teams/*.json
   "nationality": "ENG",       // required: country ID
-  "position": "CM",           // required: GK | CB | LB | RB | CDM | CM | CAM | LW | RW | ST
+  // required: full domain::player::Position variant name, NOT a short code —
+  // Goalkeeper | CenterBack | LeftBack | RightBack | RightWingBack | LeftWingBack
+  // | DefensiveMidfielder | CentralMidfielder | AttackingMidfielder
+  // | RightMidfielder | LeftMidfielder | RightWinger | LeftWinger | Striker
+  // | Defender | Midfielder | Forward (legacy buckets, still accepted)
+  "position": "CentralMidfielder",
   "footedness": "Right",      // optional: Right | Left | Both (defaults to Right)
   "dateOfBirth": "1995-01-01",// optional: ISO date (YYYY-MM-DD)
   "age": null,                // optional: integer (used if dateOfBirth absent)
   "youth": false,             // optional: true places the player in the club's youth/academy squad
   "photo": null,              // optional: relative path to a player photo asset
   "overall": 70,              // optional: 1-99 overall rating
-  "attributes": null          // optional: detailed attribute object
+  "attributes": null,         // optional: detailed attribute object
+  "contractEnd": null,        // optional: fixed "YYYY-MM-DD"; randomised if omitted
+  "loanFromClub": null,       // optional: id of the club that owns his registration,
+                               //   when different from "club" (the loan club)
+  "loanEnd": null              // optional: loan expiry "YYYY-MM-DD"; falls back to contractEnd
 }"##;
 
 const SCHEMA_STAFF: &str = r##"// Staff entity — place inside staff/*.json in the "items" array.
@@ -678,6 +689,32 @@ fn cmd_add(
     0
 }
 
+/// Beyond structural validation (schema, referenced ids exist), check the
+/// embedded competition definitions the same way the game does at career
+/// start — `load_world_package`'s checks alone let country/region mismatches
+/// through, which then only surface as a runtime error when a player tries
+/// to actually start a career.
+fn embedded_definition_error_lines(pkg: &ofm_core::generator::WorldPackage) -> Vec<String> {
+    let world = build_world_data_from_package(pkg);
+    let Some(file) = &world.competition_definitions else {
+        return Vec::new();
+    };
+    let ctx = WorldValidationContext::from_world(&world);
+    validate_definitions(file, &ctx)
+        .into_iter()
+        .map(|err| {
+            let params: Vec<String> =
+                err.params.iter().map(|(k, v)| format!("{}={}", k, v)).collect();
+            let param_str = if params.is_empty() {
+                String::new()
+            } else {
+                format!(" ({})", params.join(", "))
+            };
+            format!("  {} {}{}", err.competition_id.yellow(), err.code.red(), param_str)
+        })
+        .collect()
+}
+
 fn cmd_validate(path: &Path) -> i32 {
     if !path.exists() {
         eprintln!("{} Path not found: {}", "error:".red().bold(), path.display());
@@ -693,16 +730,29 @@ fn cmd_validate(path: &Path) -> i32 {
     };
 
     if errors.is_empty() {
-        println!(
-            "{} Valid — {} teams, {} players, {} competitions, {} countries, {} confederations",
-            "✓".green().bold(),
-            pkg.teams.len(),
-            pkg.players.len(),
-            pkg.competitions.len(),
-            pkg.countries.len(),
-            pkg.confederations.len(),
-        );
-        0
+        let embedded_errors = embedded_definition_error_lines(&pkg);
+        if embedded_errors.is_empty() {
+            println!(
+                "{} Valid — {} teams, {} players, {} competitions, {} countries, {} confederations",
+                "✓".green().bold(),
+                pkg.teams.len(),
+                pkg.players.len(),
+                pkg.competitions.len(),
+                pkg.countries.len(),
+                pkg.confederations.len(),
+            );
+            0
+        } else {
+            println!(
+                "{} {} competition definition error(s) (would fail at career start):",
+                "✗".red().bold(),
+                embedded_errors.len()
+            );
+            for line in &embedded_errors {
+                println!("{line}");
+            }
+            1
+        }
     } else {
         println!("{} {} error(s):", "✗".red().bold(), errors.len());
         for err in &errors {
@@ -738,6 +788,18 @@ fn cmd_pack(dir: &Path, output: Option<&Path>) -> i32 {
                 format!(" ({})", params.join(", "))
             };
             println!("  {} {}{}", err.file.yellow(), err.code.red(), param_str);
+        }
+        return 1;
+    }
+    let embedded_errors = embedded_definition_error_lines(&pkg);
+    if !embedded_errors.is_empty() {
+        println!(
+            "{} {} competition definition error(s) — fix before packing:",
+            "✗".red().bold(),
+            embedded_errors.len()
+        );
+        for line in &embedded_errors {
+            println!("{line}");
         }
         return 1;
     }

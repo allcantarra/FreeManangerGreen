@@ -47,3 +47,11 @@ test-world.json
 # trigger the file watcher and restart the app)
 /src-tauri/data/*.ofm
 /src-tauri/databases/*.ofm
+/src-tauri/*.ofm
+
+# data-pipeline: keep the scripts, not their generated output/cache
+/data-pipeline/out/
+/data-pipeline/__pycache__/
+
+# Ad-hoc sim-balance tuning output
+sweep-results.txt

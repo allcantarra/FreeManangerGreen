@@ -523,12 +523,17 @@ fn build_team(tdef: &TeamDef, rng: &mut impl rand::Rng) -> domain::team::Team {
         tdef.country.clone(),
         tdef.city.clone(),
         stadium,
-        rng.random_range(10000..80000),
+        tdef.stadium_capacity.unwrap_or_else(|| rng.random_range(10000..80000)),
     );
     team.finance = rng.random_range(fin_range[0]..fin_range[1]);
     team.reputation = rng.random_range(rep_range[0]..rep_range[1]);
-    team.wage_budget = (team.finance as f64 * 0.06) as i64;
-    team.transfer_budget = (team.finance as f64 * 0.15) as i64;
+    team.wage_budget = tdef
+        .wage_budget_override
+        .unwrap_or_else(|| (team.finance as f64 * 0.06) as i64);
+    team.transfer_budget = tdef
+        .transfer_budget_override
+        .unwrap_or_else(|| (team.finance as f64 * 0.15) as i64);
+    team.manageable = tdef.manageable.unwrap_or(true);
     team.founded_year = rng.random_range(1880..1960);
     team.colors = TeamColors {
         primary: tdef.colors.primary.clone(),
@@ -540,6 +545,24 @@ fn build_team(tdef: &TeamDef, rng: &mut impl rand::Rng) -> domain::team::Team {
         if let Ok(pattern) = pattern_str.parse() {
             team.kit_pattern = pattern;
         }
+    }
+    if !tdef.history.is_empty() {
+        team.history = tdef
+            .history
+            .iter()
+            .map(|entry| domain::team::TeamSeasonRecord {
+                season: entry.season,
+                league_position: entry.league_position,
+                played: entry.played,
+                won: entry.won,
+                drawn: entry.drawn,
+                lost: entry.lost,
+                goals_for: entry.goals_for,
+                goals_against: entry.goals_against,
+                is_real: true,
+                competition_name: entry.competition_name.clone(),
+            })
+            .collect();
     }
     team
 }
@@ -693,6 +716,12 @@ fn regions_from_package(
 
     region_countries
         .into_iter()
+        // Packages declare every confederation up front (to resolve player
+        // nationalities worldwide) even when only one is actually in play —
+        // a Brazil-only pack still lists uefa/afc/etc. Drop the phantom
+        // empty ones so the origin-region picker only offers regions that
+        // actually contain a club.
+        .filter(|(_, codes)| !codes.is_empty())
         .map(|(id, codes)| WorldRegionDefinition {
             name: region_names.get(&id).cloned().unwrap_or_else(|| id.clone()),
             id,
@@ -1051,6 +1080,49 @@ mod tests {
     use domain::manager::Manager;
     use domain::player::{Position, SquadRole};
     use domain::staff::{Staff, StaffAttributes, StaffRole};
+
+    #[test]
+    fn regions_from_package_drops_empty_confederations() {
+        // A pack that only fields clubs from one confederation still lists
+        // every confederation (to resolve player nationalities worldwide) —
+        // the origin-region picker must not offer the empty ones.
+        let mut package = package::WorldPackage::default();
+        package.confederations = vec![
+            package::ConfederationDef { id: "uefa".to_string(), name: "UEFA".to_string() },
+            package::ConfederationDef { id: "conmebol".to_string(), name: "CONMEBOL".to_string() },
+        ];
+        package.countries = vec![package::CountryDef {
+            id: "BRA".to_string(),
+            name: "Brazil".to_string(),
+            confederation: "conmebol".to_string(),
+        }];
+        package.teams = vec![TeamDef {
+            id: "test-club".to_string(),
+            name: "Test Club".to_string(),
+            short_name: "TST".to_string(),
+            city: "Test City".to_string(),
+            country: "BRA".to_string(),
+            colors: TeamColorsDef {
+                primary: "#000000".to_string(),
+                secondary: "#ffffff".to_string(),
+            },
+            play_style: "Balanced".to_string(),
+            stadium_name: String::new(),
+            stadium_capacity: None,
+            reputation_range: None,
+            finance_range: None,
+            wage_budget_override: None,
+            transfer_budget_override: None,
+            manageable: None,
+            logo: None,
+            kit_pattern: None,
+            history: Vec::new(),
+        }];
+        let world = world_io::build_world_from_package(&package).expect("build should succeed");
+        assert_eq!(world.regions.len(), 1, "empty uefa region should be dropped: {:?}", world.regions);
+        assert_eq!(world.regions[0].id, "conmebol");
+        assert_eq!(world.regions[0].country_codes, vec!["BRA".to_string()]);
+    }
 
     #[test]
     fn fallback_competition_uses_defaults_when_unconfigured() {

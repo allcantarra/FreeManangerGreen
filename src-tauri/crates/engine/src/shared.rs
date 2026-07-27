@@ -405,6 +405,28 @@ pub(crate) fn home_mod(side: Side, config: &MatchConfig) -> f64 {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Day-of-game form
+// ---------------------------------------------------------------------------
+
+/// Suggested spread for game code (the engine default stays 0.0 so existing
+/// seeded behavior is untouched unless a caller opts in).
+pub const DAY_FORM_SPREAD_DEFAULT: f64 = 0.12;
+
+/// Roll the per-team "day of game" multiplier: gaussian around 1.0 with the
+/// given std-dev, clamped to 0.82–1.18. Consumes no RNG when spread <= 0.
+pub fn day_form_roll<R: rand::Rng>(rng: &mut R, spread: f64) -> f64 {
+    use rand::RngExt as _;
+    if spread <= 0.0 {
+        return 1.0;
+    }
+    // Box-Muller transform (avoids a rand_distr dependency)
+    let u1: f64 = rng.random_range(f64::EPSILON..1.0);
+    let u2: f64 = rng.random_range(0.0..1.0);
+    let gauss = (-2.0 * u1.ln()).sqrt() * (std::f64::consts::TAU * u2).cos();
+    (1.0 + gauss * spread).clamp(0.82, 1.18)
+}
+
 #[cfg(test)]
 mod phase_modifier_tests {
     use super::*;

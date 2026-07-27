@@ -41,9 +41,11 @@ import {
   getDashboardSearchResults,
   getManagerTeamName,
   getTodayMatchFixture,
+  getTodayNationalMatchFixture,
   getUnreadMessagesCount,
 } from "../components/dashboard/dashboardHelpers";
 import { useAdvanceTime } from "../hooks/useAdvanceTime";
+import { useTeamAccentTheme } from "../hooks/useTeamAccentTheme";
 import { Cpu, Eye, Gamepad2 } from "lucide-react";
 import {
   formatDateFull,
@@ -77,6 +79,7 @@ const TAB_TRANSLATION_KEYS: Record<string, string> = {
   Tournaments: "dashboard.tournaments",
   Schedule: "dashboard.schedule",
   News: "dashboard.news",
+  NationalTeam: "dashboard.nationalTeam",
   Scouting: "dashboard.scouting",
   Youth: "dashboard.youthAcademy",
 };
@@ -97,6 +100,7 @@ export default function Dashboard(): JSX.Element {
   const { settings, loaded: settingsLoaded, loadSettings } = useSettingsStore();
   const latestGameStateRef = useRef<GameStateData | null>(null);
   latestGameStateRef.current = gameState ?? null;
+  useTeamAccentTheme(gameState);
 
   // Load settings on mount
   useEffect(() => {
@@ -174,8 +178,10 @@ export default function Dashboard(): JSX.Element {
   }, [loadActiveGameState, clearGame, navigate]);
 
   const isUnemployed = gameState?.manager.team_id === null;
+  const hasNationalTeam = Boolean(gameState?.manager.national_team_id);
   const todayMatchFixture = gameState ? getTodayMatchFixture(gameState) : null;
-  const hasMatchToday = todayMatchFixture !== null;
+  const todayNationalMatchFixture = gameState ? getTodayNationalMatchFixture(gameState) : null;
+  const hasMatchToday = todayMatchFixture !== null || todayNationalMatchFixture !== null;
   const backgroundPortraitPrewarmKey = gameState
     ? getBackgroundPortraitPrewarmKey(gameState)
     : null;
@@ -256,6 +262,14 @@ export default function Dashboard(): JSX.Element {
       setProfileNavigation((s) => navigateDashboardProfiles(s, "Home"));
     }
   }, [isUnemployed, profileNavigation.activeTab]);
+
+  // Reset to Home tab if the National Team tab is open but the manager no
+  // longer holds a national team job (e.g. sacked between sessions).
+  useEffect(() => {
+    if (!hasNationalTeam && profileNavigation.activeTab === "NationalTeam") {
+      setProfileNavigation((s) => navigateDashboardProfiles(s, "Home"));
+    }
+  }, [hasNationalTeam, profileNavigation.activeTab]);
 
   const seasonComplete = isLeagueSeasonComplete(
     gameState ? getPrimaryCompetition(gameState) : null,
@@ -506,6 +520,7 @@ export default function Dashboard(): JSX.Element {
         teamName={myTeamName}
         onNavigateSettings={handleNavigateSettings}
         isUnemployed={isUnemployed ?? false}
+        hasNationalTeam={hasNationalTeam}
         onExitClick={() => {
           if (!isExitingToMenu) {
             setShowExitConfirm(true);

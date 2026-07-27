@@ -418,7 +418,7 @@ describe("TournamentsTab", () => {
         reputation: 500,
         fixtures: [],
       },
-    ];
+    ] as unknown as GameStateData["national_teams"];
     state.competitions = [
       state.league!,
       {

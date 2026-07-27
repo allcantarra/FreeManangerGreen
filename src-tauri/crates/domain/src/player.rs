@@ -400,6 +400,14 @@ pub struct CareerEntry {
     pub appearances: u32,
     pub goals: u32,
     pub assists: u32,
+    /// True for a season sourced from real imported career data, or one
+    /// actually played out in this career; false for fabricated backstory
+    /// (and for records predating this field). A Hall of Fame or all-time
+    /// leaderboard must never rank a fictional generated career's invented
+    /// numbers alongside real ones — that's how a fabricated player ends up
+    /// "the greatest scorer of all time" ahead of the real legends.
+    #[serde(default)]
+    pub is_real: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

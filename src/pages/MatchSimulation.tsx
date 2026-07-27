@@ -27,6 +27,10 @@ interface MatchRouteState {
   fixtureIndex?: number;
   mode?: string;
   snapshot?: MatchSnapshot;
+  /** "national" when this session is a national-team fixture; undefined/"club" otherwise. */
+  sessionKind?: string;
+  /** Set alongside sessionKind === "national". */
+  nationId?: string;
 }
 
 interface FinishLiveMatchResponse {
@@ -40,6 +44,7 @@ export default function MatchSimulation() {
   const location = useLocation();
   const routeState = (location.state as MatchRouteState | null) ?? null;
   const matchMode = routeState?.mode || "live";
+  const isNationalSession = routeState?.sessionKind === "national";
   const { gameState, setGameState } = useGameStore();
   const { settings } = useSettingsStore();
   const [snapshot, setSnapshot] = useState<MatchSnapshot | null>(
@@ -75,7 +80,9 @@ export default function MatchSimulation() {
   // Determine user side from game state
   useEffect(() => {
     if (!gameState || !snapshot) return;
-    const utid = gameState.manager.team_id;
+    const utid = isNationalSession
+      ? gameState.manager.national_team_id
+      : gameState.manager.team_id;
     if (!utid) {
       setIsSpectator(true);
       return;
@@ -90,6 +97,7 @@ export default function MatchSimulation() {
     console.info("[MatchSimulation] resolveSide", {
       awayTeamId: snapshot.away_team.id,
       homeTeamId: snapshot.home_team.id,
+      isNationalSession,
       matchMode,
       managerTeamId: utid,
       resolvedUserSide:
@@ -99,7 +107,7 @@ export default function MatchSimulation() {
             ? "Away"
             : null,
     });
-  }, [gameState, snapshot?.home_team.id, snapshot?.away_team.id, matchMode]);
+  }, [gameState, snapshot?.home_team.id, snapshot?.away_team.id, matchMode, isNationalSession]);
 
   useEffect(() => {
     console.info("[MatchSimulation] stage", {
@@ -149,25 +157,35 @@ export default function MatchSimulation() {
         try {
           console.info("[MatchSimulation] restoreLiveMatch:start", {
             fixtureIndex: routeState.fixtureIndex,
+            isNationalSession,
             matchMode,
           });
-          const fixture = gameState?.league?.fixtures?.[routeState.fixtureIndex];
-          const competitionsWithET: string[] = ["Cup", "ContinentalClub", "InternationalClub", "InternationalNation", "FriendlyCup"];
-          const allowsExtraTime = routeState?.snapshot?.allows_extra_time
-            ?? competitionsWithET.includes(fixture?.competition ?? "");
-          // Identify the fixture by its teams so the backend can resolve it
-          // across all competitions — the raw index may point into a cup while
-          // game.league mirrors the domestic league after a restart.
-          const restoredSnapshot = await invoke<MatchSnapshot>(
-            "start_live_match",
-            {
-              allowsExtraTime,
-              fixtureIndex: routeState.fixtureIndex,
-              mode: matchMode,
-              homeTeamId: routeState?.snapshot?.home_team?.id ?? null,
-              awayTeamId: routeState?.snapshot?.away_team?.id ?? null,
-            },
-          );
+          const restoredSnapshot = isNationalSession
+            ? await invoke<MatchSnapshot>("start_national_team_live_match", {
+                nationId: routeState.nationId,
+                fixtureIndex: routeState.fixtureIndex,
+                mode: matchMode,
+                allowsExtraTime: routeState?.snapshot?.allows_extra_time ?? true,
+              })
+            : await invoke<MatchSnapshot>(
+                "start_live_match",
+                (() => {
+                  const fixture = gameState?.league?.fixtures?.[routeState.fixtureIndex!];
+                  const competitionsWithET: string[] = ["Cup", "ContinentalClub", "InternationalClub", "InternationalNation", "FriendlyCup"];
+                  const allowsExtraTime = routeState?.snapshot?.allows_extra_time
+                    ?? competitionsWithET.includes(fixture?.competition ?? "");
+                  // Identify the fixture by its teams so the backend can resolve it
+                  // across all competitions — the raw index may point into a cup while
+                  // game.league mirrors the domestic league after a restart.
+                  return {
+                    allowsExtraTime,
+                    fixtureIndex: routeState.fixtureIndex,
+                    mode: matchMode,
+                    homeTeamId: routeState?.snapshot?.home_team?.id ?? null,
+                    awayTeamId: routeState?.snapshot?.away_team?.id ?? null,
+                  };
+                })(),
+              );
 
           console.info("[MatchSimulation] restoreLiveMatch:success", {
             awayPlayers: restoredSnapshot.away_team.players.length,
@@ -192,7 +210,7 @@ export default function MatchSimulation() {
     return () => {
       isCancelled = true;
     };
-  }, [hasFinalizedMatch, gameState, matchMode, navigate, routeState?.fixtureIndex, routeState?.snapshot]);
+  }, [hasFinalizedMatch, gameState, matchMode, navigate, routeState?.fixtureIndex, routeState?.snapshot, isNationalSession, routeState?.nationId]);
 
   // Skip pre-match for spectators
   useEffect(() => {
@@ -232,22 +250,32 @@ export default function MatchSimulation() {
     }
 
     try {
-      console.info("[MatchSimulation] finalizeMatch:start");
-      const response =
-        await invoke<FinishLiveMatchResponse>("finish_live_match");
-      console.info("[MatchSimulation] finalizeMatch:success", {
-        hasRoundSummary: !!response.round_summary,
-        hasUpdatedGame: !!response.game,
-      });
-      setGameState(response.game);
-      setRoundSummary(response.round_summary ?? null);
+      console.info("[MatchSimulation] finalizeMatch:start", { isNationalSession });
+      if (isNationalSession) {
+        const game = await invoke<GameStateData>("finish_national_team_live_match");
+        console.info("[MatchSimulation] finalizeMatch:success", {
+          isNationalSession,
+          hasUpdatedGame: !!game,
+        });
+        setGameState(game);
+        setRoundSummary(null);
+      } else {
+        const response =
+          await invoke<FinishLiveMatchResponse>("finish_live_match");
+        console.info("[MatchSimulation] finalizeMatch:success", {
+          hasRoundSummary: !!response.round_summary,
+          hasUpdatedGame: !!response.game,
+        });
+        setGameState(response.game);
+        setRoundSummary(response.round_summary ?? null);
+      }
       setHasFinalizedMatch(true);
       return true;
     } catch (err) {
       console.error("Failed to finish match:", err);
       return false;
     }
-  }, [hasFinalizedMatch, setGameState]);
+  }, [hasFinalizedMatch, setGameState, isNationalSession]);
 
   const handleFullTime = useCallback(() => {
     console.info("[MatchSimulation] handleFullTime");

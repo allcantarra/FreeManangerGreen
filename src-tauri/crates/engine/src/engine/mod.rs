@@ -27,6 +27,10 @@ pub fn simulate_with_rng<R: Rng>(
 ) -> MatchReport {
     let mut ctx = MatchContext::new(home, away, config);
 
+    // Day-of-game form: one collective roll per team, constant for the whole match
+    ctx.home_day_form = shared::day_form_roll(rng, config.day_form_spread);
+    ctx.away_day_form = shared::day_form_roll(rng, config.day_form_spread);
+
     // Kick-off
     ctx.emit(MatchEvent::new(
         0,
@@ -111,6 +115,9 @@ pub(crate) struct MatchContext<'a> {
     /// Team-level condition scalar (0.0–1.0). Starts from mean player condition, depletes per minute.
     pub(crate) home_condition: f64,
     pub(crate) away_condition: f64,
+    /// Day-of-game form multipliers (1.0 = neutral), rolled once at kick-off.
+    pub(crate) home_day_form: f64,
+    pub(crate) away_day_form: f64,
 }
 
 fn team_avg_condition(team: &TeamData) -> f64 {
@@ -138,6 +145,15 @@ impl<'a> MatchContext<'a> {
             sent_off: std::collections::HashSet::new(),
             home_condition: team_avg_condition(home),
             away_condition: team_avg_condition(away),
+            home_day_form: 1.0,
+            away_day_form: 1.0,
+        }
+    }
+
+    pub(crate) fn day_form(&self, side: Side) -> f64 {
+        match side {
+            Side::Home => self.home_day_form,
+            Side::Away => self.away_day_form,
         }
     }
 

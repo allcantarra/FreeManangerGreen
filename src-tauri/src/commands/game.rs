@@ -267,9 +267,26 @@ fn load_world_data_from_package_ids(
         // joining into a filesystem path under packages_dir.
         crate::commands::world::validate_package_id(id)?;
         let path = packages_dir.join(format!("{id}.ofm"));
-        let (pkg, errors) = ofm_core::generator::load_world_package_from_ofm(&path);
+        let (mut pkg, errors) = ofm_core::generator::load_world_package_from_ofm(&path);
         if !errors.is_empty() {
             return Err(first_package_error_message(&errors));
+        }
+        // Qualify pack-relative asset paths with the owning package id so the
+        // frontend can fetch them later via `read_media_asset` (the archive
+        // stays zipped in packages_dir; nothing is extracted to disk).
+        for team in &mut pkg.teams {
+            if let Some(logo) = &team.logo {
+                if !logo.is_empty() && !logo.starts_with("pkg://") {
+                    team.logo = Some(format!("pkg://{id}/{logo}"));
+                }
+            }
+        }
+        for player in &mut pkg.players {
+            if let Some(photo) = &player.photo {
+                if !photo.is_empty() && !photo.starts_with("pkg://") {
+                    player.photo = Some(format!("pkg://{id}/{photo}"));
+                }
+            }
         }
         let version = pkg
             .meta
@@ -365,9 +382,9 @@ fn build_game_from_world_data(
         .unwrap_or_default();
 
     let ofm_core::generator::WorldData {
-        teams,
-        players,
-        staff,
+        mut teams,
+        mut players,
+        mut staff,
         managers,
         competitions,
         national_teams,
@@ -382,6 +399,56 @@ fn build_game_from_world_data(
         ..
     } = world;
 
+    // Authored definitions take precedence over both the snapshot's stored
+    // competitions and the auto-built foundations.
+    let mut competitions = if defined_competitions.is_empty() {
+        competitions
+    } else {
+        defined_competitions
+    };
+
+    // A database package can carry far more clubs than are meant to be live
+    // at once (e.g. the full real-world roster, with only ~20 countries'
+    // leagues active by default). Loading every club into the running career
+    // — full squads, staff, years of generated history — doesn't scale: at
+    // ~11k clubs it produces a multi-hundred-MB game state that blows past
+    // what the webview can hold, crashing the app right as it hands the new
+    // game back to the frontend. So only hydrate clubs that belong to a
+    // default-active competition; everything else stays in the package for
+    // the editor/future activation, never entering this session's memory.
+    if !default_active_competitions.is_empty() {
+        let active_ids: std::collections::HashSet<&str> = default_active_competitions
+            .iter()
+            .map(String::as_str)
+            .collect();
+        competitions.retain(|c| active_ids.contains(c.id.as_str()));
+        // Leagues, cups and continental competitions all carry small,
+        // bounded explicit participant lists in this package (no more
+        // "everyone in the country" selectors), so every kind is safe to
+        // count toward the loaded roster — a berth-awarded team (e.g.
+        // Brasileirão's top 4 into the Libertadores) needs both ends of the
+        // berth actually loaded to mean anything.
+        let active_team_ids: std::collections::HashSet<String> = competitions
+            .iter()
+            .flat_map(|c| c.participant_ids.iter().cloned())
+            .collect();
+        for c in &mut competitions {
+            c.participant_ids
+                .retain(|id| active_team_ids.contains(id.as_str()));
+        }
+        teams.retain(|t| active_team_ids.contains(t.id.as_str()));
+        players.retain(|p| {
+            p.team_id
+                .as_deref()
+                .is_some_and(|id| active_team_ids.contains(id))
+        });
+        staff.retain(|s| {
+            s.team_id
+                .as_deref()
+                .is_some_and(|id| active_team_ids.contains(id))
+        });
+    }
+
     let mut game = Game::new(clock, manager, teams, players, staff, vec![]);
     if game
         .staff
@@ -392,14 +459,6 @@ fn build_game_from_world_data(
             Some(game.clock.current_date.format("%Y-%m-%d").to_string());
     }
     ofm_core::generator::repair_opening_youth_academies(&mut game);
-
-    // Authored definitions take precedence over both the snapshot's stored
-    // competitions and the auto-built foundations.
-    let competitions = if defined_competitions.is_empty() {
-        competitions
-    } else {
-        defined_competitions
-    };
 
     match metadata.kind {
         ofm_core::generator::WorldDataKind::HistoricalSnapshot => {
@@ -487,6 +546,7 @@ fn build_national_teams(game: &Game) -> Vec<NationalTeam> {
                 nation.clone(),
                 Some(game.region_for_country(&nation)),
             );
+            national_team.colors = ofm_core::nations::national_team_colors(&nation);
             national_team.squad_player_ids = players
                 .into_iter()
                 .take(23)

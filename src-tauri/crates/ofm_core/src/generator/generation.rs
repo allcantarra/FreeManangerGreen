@@ -539,6 +539,21 @@ pub(super) fn generate_staff_from_authored_def(
 // Authored players (world packages)
 // ---------------------------------------------------------------------------
 
+/// Nudge auto-generated physical attributes toward what a player's real
+/// height implies: taller players lean more aerial/strength and less pace,
+/// shorter players the reverse. Centred on 180cm (roughly the pro-football
+/// average); a no-op when height is unknown.
+fn apply_height_bias(attrs: &mut PlayerAttributes, height_cm: Option<u16>) {
+    let Some(h) = height_cm else { return };
+    let delta = h as f64 - 180.0;
+    let aerial_adj = (delta * 0.5).clamp(-9.0, 9.0) as i32;
+    let strength_adj = (delta * 0.35).clamp(-6.0, 6.0) as i32;
+    let pace_adj = (-delta * 0.25).clamp(-5.0, 5.0) as i32;
+    attrs.aerial = (attrs.aerial as i32 + aerial_adj).clamp(1, 99) as u8;
+    attrs.strength = (attrs.strength as i32 + strength_adj).clamp(1, 99) as u8;
+    attrs.pace = (attrs.pace as i32 + pace_adj).clamp(1, 99) as u8;
+}
+
 fn jitter(base: i32, spread: i32, lo: u8, hi: u8, rng: &mut impl Rng) -> u8 {
     (base + rng.random_range(-spread..=spread)).clamp(lo as i32, hi as i32) as u8
 }
@@ -670,10 +685,13 @@ pub(super) fn generate_player_from_def(
         .unwrap_or_else(|| format!("{birth_year:04}-01-01"));
     let age = current_year.saturating_sub(birth_year);
 
-    let attributes = def
+    let mut attributes = def
         .attributes
         .clone()
         .unwrap_or_else(|| attributes_for_overall(def.overall.unwrap_or(65), &def.position, rng));
+    if def.attributes.is_none() {
+        apply_height_bias(&mut attributes, def.height_cm);
+    }
 
     let approx_ovr = (attributes.pace as u32
         + attributes.stamina as u32
@@ -696,14 +714,19 @@ pub(super) fn generate_player_from_def(
     } else {
         0.4
     };
-    let market_value = ((approx_ovr as f64).powi(2) * 500.0 * age_factor) as u64;
+    let market_value = def
+        .market_value
+        .unwrap_or_else(|| ((approx_ovr as f64).powi(2) * 500.0 * age_factor) as u64);
     let wage = (market_value / 200).max(500) as u32;
     let contract_years = if age <= 27 {
         rng.random_range(2..6)
     } else {
         rng.random_range(1..4)
     };
-    let contract_end = format!("{}-06-30", 2026 + contract_years);
+    let contract_end = def
+        .contract_end
+        .clone()
+        .unwrap_or_else(|| format!("{}-06-30", 2026 + contract_years));
 
     let id = if def.id.is_empty() {
         Uuid::new_v4().to_string()
@@ -722,9 +745,23 @@ pub(super) fn generate_player_from_def(
     player.team_id = Some(team_id.to_string());
     player.market_value = market_value;
     player.wage = wage;
-    player.contract_end = Some(contract_end);
+    player.contract_end = Some(contract_end.clone());
     player.condition = rng.random_range(75..100);
     player.morale = rng.random_range(40..76);
+    if let Some(ref parent_id) = def.loan_from_club {
+        player.active_loan = Some(domain::player::ActiveLoan {
+            parent_team_id: parent_id.clone(),
+            loan_team_id: team_id.to_string(),
+            start_date: "2026-01-01".to_string(),
+            end_date: def.loan_end.clone().unwrap_or_else(|| contract_end.clone()),
+            wage_contribution_pct: 50,
+            buy_option_fee: None,
+            loan_start_minutes: 0,
+            loan_start_appearances: 0,
+            development_reported_minutes: 0,
+            development_reported_appearances: 0,
+        });
+    }
     if let Some(ref foot_str) = def.footedness {
         player.footedness = match foot_str.as_str() {
             "Left" => domain::player::Footedness::Left,
@@ -740,8 +777,26 @@ pub(super) fn generate_player_from_def(
         use crate::player_rating::natural_ovr;
         natural_ovr(&player).round() as u8
     };
-    player.potential = generate_potential(temp_ovr, age);
+    player.potential = def
+        .potential
+        .map(|p| p.max(temp_ovr))
+        .unwrap_or_else(|| generate_potential(temp_ovr, age));
     refresh_player_derived(&mut player, current_year);
+    if !def.career.is_empty() {
+        player.career = def
+            .career
+            .iter()
+            .map(|entry| domain::player::CareerEntry {
+                season: entry.season,
+                team_id: entry.team_id.clone(),
+                team_name: entry.team_name.clone(),
+                appearances: entry.appearances,
+                goals: entry.goals,
+                assists: entry.assists,
+                is_real: true,
+            })
+            .collect();
+    }
     player
 }
 

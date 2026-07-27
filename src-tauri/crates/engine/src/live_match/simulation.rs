@@ -20,6 +20,8 @@ impl LiveMatchState {
         self.ball_zone = Zone::Midfield;
         self.possession = Side::Home;
         self.first_half_stoppage = rng.random_range(0..=self.config.stoppage_time_max);
+        self.home_day_form = crate::shared::day_form_roll(rng, self.config.day_form_spread);
+        self.away_day_form = crate::shared::day_form_roll(rng, self.config.day_form_spread);
 
         let evt = MatchEvent::new(0, EventType::KickOff, Side::Home, Zone::Midfield);
         self.events.push(evt.clone());

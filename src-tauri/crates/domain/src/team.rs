@@ -73,6 +73,18 @@ pub struct Team {
 
     // History
     pub history: Vec<TeamSeasonRecord>,
+
+    /// Whether the player can take over this club as manager. `true` unless a
+    /// pack explicitly marks the club unmanageable (e.g. squad/facility data
+    /// too incomplete to run — the club still fields a side and plays its
+    /// fixtures with generated players/staff, it just can't be picked as
+    /// "your" club). Defaults to `true` for saves/packs predating this field.
+    #[serde(default = "default_manageable")]
+    pub manageable: bool,
+}
+
+fn default_manageable() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
@@ -318,7 +330,7 @@ pub struct TrainingGroup {
     pub player_ids: Vec<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct TeamColors {
     pub primary: String,
     pub secondary: String,
@@ -367,8 +379,9 @@ pub struct TeamMedia {
     pub logo: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub enum PlayStyle {
+    #[default]
     Balanced,
     Attacking,
     Defensive,
@@ -387,6 +400,20 @@ pub struct TeamSeasonRecord {
     pub lost: u32,
     pub goals_for: u32,
     pub goals_against: u32,
+    /// True for a record sourced from real external results data; false (the
+    /// default, including every record predating this field) for one the
+    /// history generator invented to give a career some backstory. The Hall
+    /// of Fame only lists real champions — a screen that claims to record
+    /// what actually happened shouldn't mix in fabricated ones.
+    #[serde(default)]
+    pub is_real: bool,
+    /// The league/cup this season's table position belongs to — lets the
+    /// Hall of Fame attribute a title to "Brasileirão" instead of a bare
+    /// "champion", instead of mixing every competition's winners into one
+    /// undifferentiated list. `None` for fabricated backstory (same
+    /// principle as `is_real`) and for records predating this field.
+    #[serde(default)]
+    pub competition_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -500,6 +527,7 @@ impl Team {
             match_roles: MatchRoles::default(),
             form: Vec::new(),
             history: Vec::new(),
+            manageable: true,
         }
     }
 

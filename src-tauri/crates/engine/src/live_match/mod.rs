@@ -243,6 +243,10 @@ pub struct LiveMatchState {
 
     // Rolling window of the last 10 ball_zone values (oldest first)
     recent_zones: VecDeque<Zone>,
+
+    // Day-of-game form multipliers (1.0 = neutral), rolled at kick-off
+    home_day_form: f64,
+    away_day_form: f64,
 }
 
 impl LiveMatchState {
@@ -293,6 +297,8 @@ impl LiveMatchState {
             player_conditions,
             penalty_state: PenaltyShootoutState::default(),
             recent_zones: VecDeque::with_capacity(10),
+            home_day_form: 1.0,
+            away_day_form: 1.0,
         }
     }
 

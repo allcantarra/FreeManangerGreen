@@ -326,6 +326,33 @@ pub fn managerial_appointment_article(
     )
 }
 
+pub fn national_team_appointment_article(
+    manager_id: &str,
+    manager_name: &str,
+    nation_id: &str,
+    nation_name: &str,
+    date: &str,
+) -> NewsArticle {
+    NewsArticle::new(
+        format!("national_team_appointment_{}_{}", nation_id, date),
+        String::new(),
+        String::new(),
+        String::new(),
+        date.to_string(),
+        NewsCategory::ManagerialChange,
+    )
+    .with_i18n(
+        "be.news.nationalTeamAppointment.headline",
+        "be.news.nationalTeamAppointment.body",
+        "be.source.leagueWire",
+        params(&[
+            ("nation", nation_name),
+            ("manager", manager_name),
+            ("managerId", manager_id),
+        ]),
+    )
+}
+
 fn format_transfer_fee(fee: u64) -> String {
     crate::currency::format_compact_money(fee, crate::currency::DEFAULT_CURRENCY_CODE)
         .unwrap_or_else(|| format!("{}{}", crate::currency::default_currency_symbol(), fee))

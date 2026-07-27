@@ -20,6 +20,7 @@ pub enum MessageCategory {
     Media,
     System,
     JobOffer,
+    NationalTeamOffer,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

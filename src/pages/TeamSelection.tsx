@@ -841,15 +841,21 @@ export default function TeamSelection() {
               const avgOvr = getTeamAvgOvr(team.id);
               const repInfo = getReputationLabel(team.reputation);
               const playerCount = getTeamPlayers(team.id).length;
+              const isManageable = team.manageable !== false;
 
               return (
                 <button
                   key={team.id}
-                  onClick={() => setSelectedTeamId(team.id)}
+                  onClick={() => isManageable && setSelectedTeamId(team.id)}
+                  disabled={!isManageable}
+                  title={isManageable ? undefined : t("teamSelect.notManageable")}
+                  aria-disabled={!isManageable}
                   className={`rounded-xl text-left transition-all duration-200 ${
-                    isSelected
-                      ? "scale-[1.01] ring-2 ring-primary-500 ring-offset-2 dark:ring-offset-navy-900"
-                      : "hover:scale-[1.01]"
+                    !isManageable
+                      ? "cursor-not-allowed opacity-50 grayscale"
+                      : isSelected
+                        ? "scale-[1.01] ring-2 ring-primary-500 ring-offset-2 dark:ring-offset-navy-900"
+                        : "hover:scale-[1.01]"
                   }`}
                 >
                   <Card accent={isSelected ? "primary" : "none"} className="h-full">

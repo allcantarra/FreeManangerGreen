@@ -122,6 +122,7 @@ function createPlayer(overrides: Partial<PlayerData> = {}): PlayerData {
         appearances: 210,
         goals: 110,
         assists: 35,
+        is_real: true,
       },
       {
         season: 2,
@@ -130,6 +131,7 @@ function createPlayer(overrides: Partial<PlayerData> = {}): PlayerData {
         appearances: 95,
         goals: 28,
         assists: 12,
+        is_real: true,
       },
     ],
     transfer_listed: false,
@@ -181,6 +183,8 @@ function createGameState(): GameStateData {
             lost: 5,
             goals_for: 72,
             goals_against: 30,
+            is_real: true,
+            competition_name: "Premier League",
           },
         ],
       }),
@@ -199,6 +203,8 @@ function createGameState(): GameStateData {
             lost: 5,
             goals_for: 69,
             goals_against: 28,
+            is_real: true,
+            competition_name: "La Liga",
           },
         ],
       }),
@@ -217,6 +223,7 @@ function createGameState(): GameStateData {
             appearances: 80,
             goals: 12,
             assists: 18,
+            is_real: true,
           },
         ],
       }),
@@ -233,6 +240,24 @@ function createGameState(): GameStateData {
     messages: [],
     news: [],
     league: null,
+    competitions: [
+      {
+        id: "comp-1",
+        name: "Premier League",
+        season: 2,
+        priority: 9,
+        fixtures: [],
+        standings: [],
+      },
+      {
+        id: "comp-2",
+        name: "La Liga",
+        season: 2,
+        priority: 9,
+        fixtures: [],
+        standings: [],
+      },
+    ],
     scouting_assignments: [],
     board_objectives: [],
   };
@@ -243,12 +268,15 @@ describe("HallOfFameWorldTab", () => {
     render(<HallOfFameWorldTab gameState={createGameState()} />);
 
     expect(screen.getByText("Hall of Fame")).toBeInTheDocument();
-    expect(screen.getByText("Victor Vale")).toBeInTheDocument();
-    expect(screen.getByText("Nico North")).toBeInTheDocument();
+    // Victor Vale now legitimately appears in more than one place (Legends
+    // card, plus any individual records he tops) — assert presence, not
+    // singularity.
+    expect(screen.getAllByText("Victor Vale").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Nico North").length).toBeGreaterThan(0);
     expect(screen.queryByText("Current Pro")).not.toBeInTheDocument();
     expect(screen.getByText("Titles: 2")).toBeInTheDocument();
-    expect(screen.getByText("Alpha FC")).toBeInTheDocument();
-    expect(screen.getByText("Beta United")).toBeInTheDocument();
+    expect(screen.getAllByText("Alpha FC").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Beta United").length).toBeGreaterThan(0);
   });
 
   it("shows World Cup champions when the world has crowned one", () => {
@@ -285,8 +313,8 @@ describe("HallOfFameWorldTab", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Victor Vale" }));
-    fireEvent.click(screen.getByRole("button", { name: "Beta United" }));
+    fireEvent.click(screen.getByTestId("legend-select-player-1"));
+    fireEvent.click(screen.getByTestId("champion-select-team-2-2"));
 
     expect(onSelectPlayer).toHaveBeenCalledWith("player-1");
     expect(onSelectTeam).toHaveBeenCalledWith("team-2");

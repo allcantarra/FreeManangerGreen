@@ -20,14 +20,7 @@ pub(super) fn build_team_with_bench(game: &Game, team_id: &str) -> (TeamData, Ve
         Some(t) => (
             t.name.clone(),
             t.formation.clone(),
-            match t.play_style {
-                domain::team::PlayStyle::Attacking => PlayStyle::Attacking,
-                domain::team::PlayStyle::Defensive => PlayStyle::Defensive,
-                domain::team::PlayStyle::Possession => PlayStyle::Possession,
-                domain::team::PlayStyle::Counter => PlayStyle::Counter,
-                domain::team::PlayStyle::HighPress => PlayStyle::HighPress,
-                _ => PlayStyle::Balanced,
-            },
+            engine_play_style(&t.play_style),
             domain_to_engine_tactics(&t.tactics_phase),
             t.starting_xi_ids.as_slice(),
         ),
@@ -47,6 +40,112 @@ pub(super) fn build_team_with_bench(game: &Game, team_id: &str) -> (TeamData, Ve
         .filter(|p| p.team_id.as_deref() == Some(team_id) && p.injury.is_none())
         .collect();
     let player_roles = team.map(|t| &t.player_roles);
+    let is_user_team = game.manager.team_id.as_deref() == Some(team_id);
+    let quality = team_management_quality(game, team);
+
+    build_side_with_bench(
+        team_id,
+        name,
+        formation,
+        play_style,
+        tactics,
+        saved_xi_ids,
+        available_players,
+        player_roles,
+        is_user_team,
+        quality,
+    )
+}
+
+/// National-team counterpart of `build_team_with_bench`. Only ever produces a
+/// meaningful lineup for the human manager's own national team (the one
+/// `NationalTeamTactics` is populated for); every other nation is handled by
+/// the scoreline-only auto-sim and never reaches the live-match engine.
+pub(super) fn build_national_team_with_bench(
+    game: &Game,
+    nation_id: &str,
+) -> (TeamData, Vec<PlayerData>) {
+    let nation = game.national_teams.iter().find(|n| n.id == nation_id);
+    let (name, formation, play_style, tactics, saved_xi_ids) = match nation {
+        Some(n) if !n.tactics.formation.is_empty() => (
+            n.name.clone(),
+            n.tactics.formation.clone(),
+            engine_play_style(&n.tactics.play_style),
+            domain_to_engine_tactics(&n.tactics.tactics_phase),
+            n.tactics.starting_xi_ids.as_slice(),
+        ),
+        Some(n) => (
+            n.name.clone(),
+            "4-4-2".into(),
+            PlayStyle::Balanced,
+            TacticsConfig::default(),
+            &[] as &[String],
+        ),
+        None => (
+            "Unknown".into(),
+            "4-4-2".into(),
+            PlayStyle::Balanced,
+            TacticsConfig::default(),
+            &[] as &[String],
+        ),
+    };
+
+    let squad_ids: HashSet<&str> = nation
+        .map(|n| n.squad_player_ids.iter().map(String::as_str).collect())
+        .unwrap_or_default();
+    let available_players: Vec<&domain::player::Player> = game
+        .players
+        .iter()
+        .filter(|p| squad_ids.contains(p.id.as_str()) && p.injury.is_none())
+        .collect();
+    let player_roles = nation.map(|n| &n.tactics.player_roles);
+    let is_user_nation = game.manager.national_team_id.as_deref() == Some(nation_id);
+    // No AI ever coaches a national team in this milestone, so the "AI
+    // opponent" quality is always the reputation-only estimate.
+    let quality = management_quality(nation.map(|n| n.reputation).unwrap_or(500));
+
+    build_side_with_bench(
+        nation_id,
+        name,
+        formation,
+        play_style,
+        tactics,
+        saved_xi_ids,
+        available_players,
+        player_roles,
+        is_user_nation,
+        quality,
+    )
+}
+
+fn engine_play_style(play_style: &domain::team::PlayStyle) -> PlayStyle {
+    match play_style {
+        domain::team::PlayStyle::Attacking => PlayStyle::Attacking,
+        domain::team::PlayStyle::Defensive => PlayStyle::Defensive,
+        domain::team::PlayStyle::Possession => PlayStyle::Possession,
+        domain::team::PlayStyle::Counter => PlayStyle::Counter,
+        domain::team::PlayStyle::HighPress => PlayStyle::HighPress,
+        domain::team::PlayStyle::Balanced => PlayStyle::Balanced,
+    }
+}
+
+/// Shared core: given a side's tactical setup and available pool (already
+/// resolved from either a club `Team` or a `NationalTeam`), builds the
+/// engine's starting XI + bench. `is_user_controlled` selects the human's
+/// hand-picked XI path over the AI's reputation-driven rotation policy.
+#[allow(clippy::too_many_arguments)]
+fn build_side_with_bench(
+    side_id: &str,
+    name: String,
+    formation: String,
+    play_style: PlayStyle,
+    tactics: TacticsConfig,
+    saved_xi_ids: &[String],
+    available_players: Vec<&domain::player::Player>,
+    player_roles: Option<&HashMap<String, domain::team::PlayerRole>>,
+    is_user_controlled: bool,
+    quality: f64,
+) -> (TeamData, Vec<PlayerData>) {
     // `deployed` is the granular slot the player occupies; `None` for the bench,
     // where the player's own position is used instead. The engine's coarse
     // position is derived from this so a player fielded out of position (e.g. a
@@ -59,15 +158,14 @@ pub(super) fn build_team_with_bench(game: &Game, team_id: &str) -> (TeamData, Ve
         to_engine_player(p, role, deployed)
     };
 
-    // The user manages their own XI by hand (saved_xi_ids); AI clubs are managed
-    // by a reputation-driven policy that picks a first-choice XI and rotates for
-    // load management. Gate on the user team explicitly, NOT on "saved XI empty",
-    // so the human's early-career auto-built XI stays reputation-independent.
-    let is_user_team = game.manager.team_id.as_deref() == Some(team_id);
-    let starting_players = if is_user_team {
+    // The user manages their own XI by hand (saved_xi_ids); the AI side is
+    // managed by a reputation-driven policy that picks a first-choice XI and
+    // rotates for load management. Gate on user control explicitly, NOT on
+    // "saved XI empty", so the human's early-career auto-built XI stays
+    // reputation-independent.
+    let starting_players = if is_user_controlled {
         select_starting_xi(saved_xi_ids, &available_players, &formation)
     } else {
-        let quality = team_management_quality(game, team);
         ai_select_starting_xi(&available_players, &formation, quality)
     };
     let used_ids: HashSet<String> = starting_players
@@ -95,7 +193,7 @@ pub(super) fn build_team_with_bench(game: &Game, team_id: &str) -> (TeamData, Ve
     let bench = bench_domain.into_iter().map(|p| convert_player(p, None)).collect();
 
     let team_data = TeamData {
-        id: team_id.to_string(),
+        id: side_id.to_string(),
         name,
         formation,
         play_style,

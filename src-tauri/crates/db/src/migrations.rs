@@ -1,7 +1,7 @@
 use rusqlite_migration::{M, Migrations};
 
 /// Number of migrations defined. Keep in sync with the vec in `all_migrations`.
-pub const MIGRATION_COUNT: usize = 42;
+pub const MIGRATION_COUNT: usize = 46;
 
 /// All migrations for a per-save game database.
 /// Each save `.db` file gets this schema applied via `rusqlite_migration`.
@@ -91,6 +91,16 @@ pub fn all_migrations() -> Migrations<'static> {
         M::up(include_str!("sql/v041_player_movement_history.sql")),
         // V42: Persist installed-package lockfile (id, version, hash) for save reproducibility
         M::up(include_str!("sql/v042_game_package_lockfile.sql")),
+        // V43: A manager can coach a national team alongside their club job
+        M::up(include_str!("sql/v043_manager_national_team.sql")),
+        // V44: national_teams.manager_name was never populated by any logic — repurposed
+        // to hold the coaching manager's id instead of a free-text name
+        M::up(include_str!("sql/v044_national_team_manager_id.sql")),
+        // V45: the human manager's own national team persists its tactical setup
+        // (formation, XI, roles) so it can be played live like a club match
+        M::up(include_str!("sql/v045_national_team_tactics.sql")),
+        // V46: national teams get kit colors, driving the UI's team-accent theme
+        M::up(include_str!("sql/v046_national_team_colors.sql")),
     ])
 }
 

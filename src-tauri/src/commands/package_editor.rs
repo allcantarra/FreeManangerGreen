@@ -264,10 +264,15 @@ mod tests {
             },
             play_style: "Balanced".to_string(),
             stadium_name: "Old Trafford".to_string(),
+            stadium_capacity: None,
             reputation_range: Some([700, 900]),
             finance_range: None,
+            wage_budget_override: None,
+            transfer_budget_override: None,
+            manageable: None,
             logo: None,
             kit_pattern: None,
+            history: Vec::new(),
         }];
 
         // Player WITH explicit attributes — exercises camelCase serde mapping and Position round-trip
@@ -306,6 +311,13 @@ mod tests {
             photo: None,
             footedness: None,
             youth: false,
+            contract_end: None,
+            loan_from_club: None,
+            loan_end: None,
+            height_cm: None,
+            potential: None,
+            market_value: None,
+            career: Vec::new(),
         }];
 
         let mut pools = HashMap::new();

@@ -42,6 +42,28 @@ export function getTodayMatchFixture(gameState: GameStateData): FixtureData | nu
   );
 }
 
+/** The human manager's own national team's fixture due today, if any.
+ * National fixtures live per-nation on `gameState.national_teams`, not in
+ * `gameState.competitions`, so this is a separate lookup from
+ * `getTodayMatchFixture` rather than a branch inside it. */
+export function getTodayNationalMatchFixture(gameState: GameStateData): FixtureData | null {
+  const nationId = gameState.manager.national_team_id;
+  if (!nationId) return null;
+  const nation = gameState.national_teams?.find((candidate) => candidate.id === nationId);
+  if (!nation) return null;
+  const today = gameState.clock.current_date.split("T")[0];
+
+  return (
+    nation.fixtures.find((fixture) => {
+      return (
+        fixture.date === today &&
+        fixture.status === "Scheduled" &&
+        (fixture.home_team_id === nationId || fixture.away_team_id === nationId)
+      );
+    }) ?? null
+  );
+}
+
 export function getUnreadMessagesCount(gameState: GameStateData): number {
   return gameState.messages.filter((message) => !message.read).length;
 }

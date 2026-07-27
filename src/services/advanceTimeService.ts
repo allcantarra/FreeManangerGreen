@@ -33,6 +33,11 @@ export interface AdvanceTimeWithModeResponse {
   mode?: string;
   round_summary?: unknown;
   results?: AdvanceMatchResultData[];
+  /** "club" | "national" | undefined (undefined means club, for saves/older
+   * responses predating this field). */
+  session_kind?: string;
+  /** Set alongside session_kind === "national". */
+  nation_id?: string;
 }
 
 export interface SkipToMatchDayResponse {

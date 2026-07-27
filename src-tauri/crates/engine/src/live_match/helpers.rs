@@ -151,7 +151,7 @@ impl LiveMatchState {
             PlayStylePhase::Midfield,
             true,
         );
-        base * modifier * home_mod(side, &self.config)
+        base * modifier * home_mod(side, &self.config) * self.day_form(side)
     }
 
     pub(super) fn effective_press(&self, pressing_side: Side) -> f64 {
@@ -163,6 +163,14 @@ impl LiveMatchState {
         base * modifier
             * tactics_pressing_press(&team.tactics)
             * home_mod(pressing_side, &self.config)
+            * self.day_form(pressing_side)
+    }
+
+    pub(super) fn day_form(&self, side: Side) -> f64 {
+        match side {
+            Side::Home => self.home_day_form,
+            Side::Away => self.away_day_form,
+        }
     }
 
     // -----------------------------------------------------------------------

@@ -188,7 +188,7 @@ pub fn resolve_message_action_internal(
                                 Some(effect.i18n_key),
                                 Some(effect.i18n_params),
                             ),
-                            None => match ofm_core::scouting::apply_youth_recruitment_response(
+                            None => match ofm_core::national_team_offers::apply_national_team_offer_response(
                                 game, message_id, action_id, opt,
                             ) {
                                 Some(effect) => (
@@ -196,7 +196,16 @@ pub fn resolve_message_action_internal(
                                     Some(effect.i18n_key),
                                     Some(effect.i18n_params),
                                 ),
-                                None => (None, None, None),
+                                None => match ofm_core::scouting::apply_youth_recruitment_response(
+                                    game, message_id, action_id, opt,
+                                ) {
+                                    Some(effect) => (
+                                        Some(effect.message),
+                                        Some(effect.i18n_key),
+                                        Some(effect.i18n_params),
+                                    ),
+                                    None => (None, None, None),
+                                },
                             },
                         }
                     }

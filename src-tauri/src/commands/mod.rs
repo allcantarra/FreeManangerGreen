@@ -5,6 +5,7 @@ pub mod game;
 pub mod jobs;
 pub mod live_match;
 pub mod messages;
+pub mod national_team;
 pub mod package_editor;
 pub mod portraits;
 pub mod profiles;
@@ -28,6 +29,7 @@ pub use game::*;
 pub use jobs::*;
 pub use live_match::*;
 pub use messages::*;
+pub use national_team::*;
 pub use package_editor::{
     build_ofm, copy_package_asset, create_package_project, create_world_project,
     extract_ofm_for_editing, read_file_as_data_url, read_package_project, save_package_project,

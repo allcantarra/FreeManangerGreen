@@ -242,6 +242,93 @@ pub fn start_live_match(
     Ok(snapshot)
 }
 
+/// National-team counterpart of `start_live_match`: no competition-swap or
+/// legacy-league mirroring (national fixtures don't belong to a `League`),
+/// and no "simulate the rest of today's fixtures in this competition" step —
+/// `finish_national_team_live_match` is the only thing that resolves this
+/// specific fixture; every other nation's fixtures still run through the
+/// normal day-processing auto-sim untouched.
+pub fn start_national_team_live_match(
+    state: &StateManager,
+    nation_id: &str,
+    fixture_index: usize,
+    mode: &str,
+    allows_extra_time: bool,
+) -> Result<engine::MatchSnapshot, String> {
+    info!(
+        "[cmd] start_national_team_live_match: nation={}, fixture={}, mode={}, extra_time={}",
+        nation_id, fixture_index, mode, allows_extra_time
+    );
+    let match_mode = match mode {
+        "spectator" => MatchMode::Spectator,
+        "instant" => MatchMode::Instant,
+        _ => MatchMode::Live,
+    };
+
+    let session = state
+        .update_game(
+            |game| -> Result<live_match_manager::LiveMatchSession, String> {
+                live_match_manager::create_national_team_live_match(
+                    game,
+                    nation_id,
+                    fixture_index,
+                    match_mode,
+                    allows_extra_time,
+                )
+            },
+        )
+        .ok_or("be.error.noActiveGameSession")??;
+    let snapshot = session.snapshot();
+
+    state.set_live_match(session);
+    Ok(snapshot)
+}
+
+/// National-team counterpart of `finish_live_match`. No round summary — a
+/// national fixture has no standings/table the way a league matchday does.
+pub fn finish_national_team_live_match(state: &StateManager) -> Result<Game, String> {
+    info!("[cmd] finish_national_team_live_match");
+    let mut session = state
+        .take_live_match()
+        .ok_or("be.error.noActiveLiveMatch")?;
+
+    if !session.is_finished() {
+        info!("[cmd] finish_national_team_live_match: match not finished, running to completion");
+        session.run_to_completion();
+    }
+
+    let fixture_index = session.fixture_index;
+    let nation_id = session.competition_id.clone();
+    let report = session.match_state.into_report();
+
+    state
+        .update_game(|game| -> Result<Game, String> {
+            let team_index = game
+                .national_teams
+                .iter()
+                .position(|nation| nation.id == nation_id)
+                .ok_or_else(|| "be.error.liveMatch.fixtureNotFound".to_string())?;
+            if fixture_index >= game.national_teams[team_index].fixtures.len() {
+                return Err("be.error.liveMatch.fixtureNotFound".to_string());
+            }
+
+            ofm_core::national_team::apply_live_match_report(
+                game,
+                team_index,
+                fixture_index,
+                &report,
+                &mut rand::rng(),
+            );
+            // Same day-close bookkeeping as a club live match (contracts,
+            // finances, injury progress, clock advance) — without this the
+            // day never moves forward after playing a national match live.
+            ofm_core::turn::finish_live_match_day(game);
+
+            Ok(game.clone())
+        })
+        .ok_or("be.error.noActiveGameSession")?
+}
+
 pub fn step_live_match(
     state: &StateManager,
     minutes: u16,

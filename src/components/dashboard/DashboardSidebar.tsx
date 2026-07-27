@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Medal,
   Trophy,
+  Flag,
   TrendingUp,
   Globe,
   Crosshair,
@@ -38,6 +39,7 @@ interface DashboardSidebarProps {
   onNavigateSettings: () => void;
   onExitClick: () => void;
   isUnemployed: boolean;
+  hasNationalTeam?: boolean;
 }
 
 interface NavItemProps {
@@ -59,13 +61,22 @@ function NavItem({
 }: NavItemProps): JSX.Element {
   const buttonClassName = collapsed
     ? `relative flex w-full items-center justify-center rounded-lg p-3 transition-all duration-200 ${active
-      ? "bg-linear-to-r from-primary-500 to-primary-600 text-white shadow-md shadow-primary-500/20"
+      ? "text-white shadow-md"
       : "text-gray-400 hover:bg-white/5 hover:text-white"
     }`
     : `relative flex w-full items-center justify-between rounded-lg p-3 transition-all duration-200 ${active
-      ? "bg-linear-to-r from-primary-500 to-primary-600 text-white shadow-md shadow-primary-500/20"
+      ? "text-white shadow-md"
       : "text-gray-400 hover:bg-white/5 hover:text-white"
     }`;
+  // The active tab's accent follows the manager's own club/national-team kit
+  // colors (see useTeamAccentTheme), falling back to the default brand
+  // gradient when neither has one set.
+  const activeStyle = active
+    ? {
+        backgroundImage:
+          "linear-gradient(to right, var(--team-accent-primary, var(--color-primary-500)), var(--team-accent-secondary, var(--color-primary-600)))",
+      }
+    : undefined;
 
   return (
     <button
@@ -77,6 +88,7 @@ function NavItem({
           : label
       }
       className={buttonClassName}
+      style={activeStyle}
     >
       <div
         className={`flex items-center ${collapsed ? "justify-center" : "gap-3"}`}
@@ -92,9 +104,12 @@ function NavItem({
         <span
           className={
             collapsed
-              ? "absolute right-1.5 top-1.5 min-w-[1.1rem] rounded-full bg-primary-500 px-1.5 py-0.5 text-center text-[10px] font-bold text-white"
-              : "min-w-5 rounded-full bg-primary-500 px-2 py-0.5 text-center text-xs font-bold text-white"
+              ? "absolute right-1.5 top-1.5 min-w-[1.1rem] rounded-full px-1.5 py-0.5 text-center text-[10px] font-bold text-white"
+              : "min-w-5 rounded-full px-2 py-0.5 text-center text-xs font-bold text-white"
           }
+          style={{
+            backgroundColor: "var(--team-accent-primary, var(--color-primary-500))",
+          }}
         >
           {badge}
         </span>
@@ -115,6 +130,7 @@ export default function DashboardSidebar({
   onNavigateSettings,
   onExitClick,
   isUnemployed,
+  hasNationalTeam,
 }: DashboardSidebarProps): JSX.Element {
   const { t } = useTranslation();
   const appName = t("app.name");
@@ -220,7 +236,14 @@ export default function DashboardSidebar({
                 {managerName}
               </p>
               {teamName && (
-                <p className="text-xs text-primary-400 mt-0.5">{teamName}</p>
+                <p
+                  className="text-xs mt-0.5"
+                  style={{
+                    color: "var(--team-accent-primary, var(--color-primary-400))",
+                  }}
+                >
+                  {teamName}
+                </p>
               )}
             </>
           )}
@@ -263,6 +286,19 @@ export default function DashboardSidebar({
           collapsed={collapsed}
           onClick={() => onNavClick("Schedule")}
         />
+
+        {hasNationalTeam && (
+          <>
+            <hr className="my-2 border-navy-700" />
+            <NavItem
+              icon={<Flag />}
+              label={t("dashboard.nationalTeam")}
+              active={activeTab === "NationalTeam"}
+              collapsed={collapsed}
+              onClick={() => onNavClick("NationalTeam")}
+            />
+          </>
+        )}
 
         {!isUnemployed && (
           <>

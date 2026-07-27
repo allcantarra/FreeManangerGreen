@@ -354,6 +354,11 @@ pub struct MatchConfig {
     pub stoppage_time_max: u8,
     /// Probability of an injury per foul event.
     pub injury_probability: f64,
+    /// Std-dev of the per-team "day of game" form multiplier rolled once per match
+    /// (gaussian around 1.0, clamped to 0.82–1.18). 0.0 = disabled (engine behaves
+    /// exactly as before the roll existed).
+    #[serde(default)]
+    pub day_form_spread: f64,
 }
 
 impl Default for MatchConfig {
@@ -369,6 +374,7 @@ impl Default for MatchConfig {
             penalty_probability: 0.50,
             stoppage_time_max: 4,
             injury_probability: 0.03,
+            day_form_spread: 0.0,
         }
     }
 }

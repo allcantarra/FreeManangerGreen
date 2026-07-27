@@ -147,6 +147,8 @@ export function useAdvanceTime(
             fixtureIndex: result.fixture_index,
             mode: result.mode || effectiveMode,
             snapshot: result.snapshot,
+            sessionKind: result.session_kind,
+            nationId: result.nation_id,
           },
         });
       } else if (result.action === "advanced" && result.game) {

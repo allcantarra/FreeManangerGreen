@@ -17,20 +17,26 @@ pub fn replace_national_teams(
             .map_err(|_| GAME_PERSISTENCE_WRITE_ERROR.to_string())?;
         let fixtures_json = serde_json::to_string(&team.fixtures)
             .map_err(|_| GAME_PERSISTENCE_WRITE_ERROR.to_string())?;
+        let tactics_json = serde_json::to_string(&team.tactics)
+            .map_err(|_| GAME_PERSISTENCE_WRITE_ERROR.to_string())?;
+        let colors_json = serde_json::to_string(&team.colors)
+            .map_err(|_| GAME_PERSISTENCE_WRITE_ERROR.to_string())?;
 
         conn.execute(
-            "INSERT INTO national_teams (id, name, football_nation, region_id, squad_player_ids_json, manager_name, reputation, fixtures_json, name_key)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            "INSERT INTO national_teams (id, name, football_nation, region_id, squad_player_ids_json, manager_id, reputation, fixtures_json, name_key, tactics_json, colors_json)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 team.id,
                 team.name,
                 team.football_nation,
                 team.region_id,
                 squad_player_ids_json,
-                team.manager_name,
+                team.manager_id,
                 team.reputation,
                 fixtures_json,
                 team.name_key,
+                tactics_json,
+                colors_json,
             ],
         )
         .map_err(|_| GAME_PERSISTENCE_WRITE_ERROR.to_string())?;
@@ -41,7 +47,7 @@ pub fn replace_national_teams(
 
 pub fn load_national_teams(conn: &Connection) -> Result<Vec<NationalTeam>, String> {
     let mut stmt = match conn.prepare(
-        "SELECT id, name, football_nation, region_id, squad_player_ids_json, manager_name, reputation, fixtures_json, name_key
+        "SELECT id, name, football_nation, region_id, squad_player_ids_json, manager_id, reputation, fixtures_json, name_key, tactics_json, colors_json
          FROM national_teams
          ORDER BY name ASC",
     ) {
@@ -53,16 +59,20 @@ pub fn load_national_teams(conn: &Connection) -> Result<Vec<NationalTeam>, Strin
         .query_map([], |row| {
             let squad_player_ids_json: String = row.get(4)?;
             let fixtures_json: String = row.get(7)?;
+            let tactics_json: String = row.get(9)?;
+            let colors_json: String = row.get(10)?;
             Ok(NationalTeam {
                 id: row.get(0)?,
                 name: row.get(1)?,
                 football_nation: row.get(2)?,
                 region_id: row.get(3)?,
                 squad_player_ids: serde_json::from_str(&squad_player_ids_json).unwrap_or_default(),
-                manager_name: row.get(5)?,
+                manager_id: row.get(5)?,
                 reputation: row.get::<_, i64>(6).unwrap_or(500) as u32,
                 fixtures: serde_json::from_str::<Vec<Fixture>>(&fixtures_json).unwrap_or_default(),
                 name_key: row.get(8)?,
+                tactics: serde_json::from_str(&tactics_json).unwrap_or_default(),
+                colors: serde_json::from_str(&colors_json).unwrap_or_default(),
             })
         })
         .map_err(|_| GAME_PERSISTENCE_LOAD_ERROR.to_string())?;

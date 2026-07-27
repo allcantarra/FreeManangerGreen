@@ -55,7 +55,7 @@ fn resolve_buildup<R: Rng>(
     let press = effective_press(ctx, def_side);
     let ball_zone = ctx.ball_zone;
 
-    let buildup_mod = tactics_buildup_mod(&ctx.team(att_side).tactics);
+    let buildup_mod = tactics_buildup_mod(&ctx.team(att_side).tactics) * ctx.day_form(att_side);
     let success_chance = (pass_skill * 1.3 * buildup_mod) / (pass_skill * 1.3 * buildup_mod + press);
     if rng.random_range(0.0..1.0f64) < success_chance {
         ctx.emit(
@@ -113,8 +113,9 @@ fn resolve_midfield<R: Rng>(
     let att_eff = att_rating
         * att_mod
         * home_mod(att_side, ctx.config)
+        * ctx.day_form(att_side)
         * tactics_tempo_progression(&ctx.team(att_side).tactics);
-    let def_eff = def_rating * def_mod * home_mod(def_side, ctx.config);
+    let def_eff = def_rating * def_mod * home_mod(def_side, ctx.config) * ctx.day_form(def_side);
     let success = att_eff / (att_eff + def_eff);
 
     if rng.random_range(0.0..1.0f64) < success {
@@ -187,10 +188,11 @@ fn resolve_attacking_third<R: Rng>(
         PlayStylePhase::Defense,
         false,
     ) * role_attribute_modifier(defender.role, PlayStylePhase::Defense);
-    let att_eff = att_rating * att_mod * home_mod(att_side, ctx.config);
+    let att_eff = att_rating * att_mod * home_mod(att_side, ctx.config) * ctx.day_form(att_side);
     let def_eff = def_rating
         * def_mod
         * home_mod(def_side, ctx.config)
+        * ctx.day_form(def_side)
         * tactics_shape_modifier(&ctx.team(def_side).tactics);
     let success = att_eff / (att_eff + def_eff);
     let zone = Zone::attacking_third(att_side);
@@ -296,12 +298,14 @@ fn resolve_shot<R: Rng>(ctx: &mut MatchContext, minute: u8, att_side: Side, rng:
     let shoot_rating =
         (shooter.shooting as f64 + shooter.composure as f64 + shooter.decisions as f64) / 3.0
             * trait_bonus(&shooter, TraitContext::Shooting)
-            * att_cond;
+            * att_cond
+            * ctx.day_form(att_side);
     let gk_rating =
         (goalkeeper.handling as f64 + goalkeeper.reflexes as f64 + goalkeeper.positioning as f64)
             / 3.0
             * trait_bonus(&goalkeeper, TraitContext::Goalkeeping)
-            * def_cond;
+            * def_cond
+            * ctx.day_form(def_side);
 
     let accuracy =
         (ctx.config.shot_accuracy_base + (shoot_rating - 50.0) / 200.0).clamp(0.15, 0.85);
@@ -365,7 +369,7 @@ fn resolve_shot<R: Rng>(ctx: &mut MatchContext, minute: u8, att_side: Side, rng:
 pub(super) fn effective_midfield(ctx: &MatchContext, side: Side) -> f64 {
     let base = ctx.team(side).midfield_rating();
     let modifier = play_style_modifier(ctx.team(side).play_style, PlayStylePhase::Midfield, true);
-    base * modifier * home_mod(side, ctx.config)
+    base * modifier * home_mod(side, ctx.config) * ctx.day_form(side)
 }
 
 fn effective_press(ctx: &MatchContext, pressing_side: Side) -> f64 {
@@ -377,4 +381,5 @@ fn effective_press(ctx: &MatchContext, pressing_side: Side) -> f64 {
     base * modifier
         * tactics_pressing_press(&team.tactics)
         * home_mod(pressing_side, ctx.config)
+        * ctx.day_form(pressing_side)
 }

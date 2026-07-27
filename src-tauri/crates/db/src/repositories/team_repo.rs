@@ -247,6 +247,9 @@ fn row_to_team(row: &rusqlite::Row) -> rusqlite::Result<Team> {
         },
         form: serde_json::from_str(&form_json).unwrap_or_default(),
         history: serde_json::from_str(&history_json).unwrap_or_default(),
+        // No dedicated column — saves predating this field had no concept of
+        // an unmanageable club, so every loaded team defaults to manageable.
+        manageable: true,
     })
 }
 
@@ -430,6 +433,8 @@ mod tests {
             lost: 5,
             goals_for: 55,
             goals_against: 30,
+            is_real: true,
+            competition_name: None,
         });
 
         upsert_team(db.conn(), &team).unwrap();

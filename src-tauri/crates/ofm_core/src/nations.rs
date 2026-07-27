@@ -311,6 +311,72 @@ pub fn is_split_season_country(code: &str) -> bool {
     matches!(code, "AR" | "CO")
 }
 
+/// Real primary/secondary kit colors for well-known football nations, driving
+/// the UI's team-accent theme exactly like a club's `Team.colors`. Nations
+/// outside this list (a smaller world, or a country the base doesn't cover in
+/// detail) get a neutral default rather than a guessed color.
+pub fn national_team_colors(code: &str) -> domain::team::TeamColors {
+    let (primary, secondary) = match code {
+        "BR" => ("#FFDF00", "#009C3B"),
+        "AR" => ("#75AADB", "#FFFFFF"),
+        "DE" => ("#FFFFFF", "#000000"),
+        "FR" => ("#0055A4", "#FFFFFF"),
+        "ES" => ("#AA151B", "#F1BF00"),
+        "IT" => ("#0F4A99", "#FFFFFF"),
+        "ENG" => ("#FFFFFF", "#CE1124"),
+        "PT" => ("#006600", "#FF0000"),
+        "NL" => ("#FF6600", "#FFFFFF"),
+        "BE" => ("#000000", "#FDDA24"),
+        "HR" => ("#FF0000", "#FFFFFF"),
+        "UY" => ("#75AADB", "#FFFFFF"),
+        "MX" => ("#006847", "#FFFFFF"),
+        "US" => ("#B22234", "#FFFFFF"),
+        "JP" => ("#000080", "#FFFFFF"),
+        "KR" => ("#C60C30", "#003478"),
+        "CN" => ("#DE2910", "#FFDE00"),
+        "AU" => ("#FFCD00", "#00843D"),
+        "CA" => ("#FF0000", "#FFFFFF"),
+        "MA" => ("#C1272D", "#006233"),
+        "SN" => ("#00853F", "#FDEF42"),
+        "NG" => ("#008751", "#FFFFFF"),
+        "CM" => ("#007A5E", "#CE1126"),
+        "GH" => ("#CE1126", "#FCD116"),
+        "CI" => ("#F77F00", "#FFFFFF"),
+        "EG" => ("#CE1126", "#000000"),
+        "SA" => ("#006C35", "#FFFFFF"),
+        "IR" => ("#239F40", "#DA0000"),
+        "TR" => ("#E30A17", "#FFFFFF"),
+        "PL" => ("#DC143C", "#FFFFFF"),
+        "AT" => ("#ED2939", "#FFFFFF"),
+        "CH" => ("#FF0000", "#FFFFFF"),
+        "DK" => ("#C60C30", "#FFFFFF"),
+        "SE" => ("#006AA7", "#FECC02"),
+        "NO" => ("#BA0C2F", "#FFFFFF"),
+        "RS" => ("#C6363C", "#0C4076"),
+        "WAL" => ("#D30731", "#FFFFFF"),
+        "SCO" => ("#0065BF", "#FFFFFF"),
+        "IE" => ("#169B62", "#FFFFFF"),
+        "CZ" => ("#D7141A", "#11457E"),
+        "RO" => ("#FCD116", "#002B7F"),
+        "UA" => ("#005BBB", "#FFD500"),
+        "RU" => ("#0039A6", "#D52B1E"),
+        "CO" => ("#FCD116", "#003893"),
+        "CL" => ("#D52B1E", "#FFFFFF"),
+        "PE" => ("#D91023", "#FFFFFF"),
+        "EC" => ("#FFDD00", "#034EA2"),
+        "PY" => ("#D52B1E", "#0038A8"),
+        "BO" => ("#D52B1E", "#F9E300"),
+        "VE" => ("#FCD116", "#00247D"),
+        "QA" => ("#8D1B3D", "#FFFFFF"),
+        "IQ" => ("#CE1126", "#007A3D"),
+        _ => ("", ""),
+    };
+    domain::team::TeamColors {
+        primary: primary.to_string(),
+        secondary: secondary.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

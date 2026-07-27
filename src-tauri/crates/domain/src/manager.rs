@@ -21,6 +21,12 @@ pub struct Manager {
     pub fan_approval: u8, // 0 to 100 — fan sentiment
     pub team_id: Option<String>,
 
+    /// The national team this manager currently coaches, if any — held
+    /// alongside `team_id`, not instead of it. A manager can run a club and
+    /// a national team at the same time (real-world dual role).
+    #[serde(default)]
+    pub national_team_id: Option<String>,
+
     // Board warning stage at current club: 0 = none, 1 = warning, 2 = final warning.
     // Reset to 0 on hire so warnings don't carry over between clubs.
     #[serde(default)]
@@ -94,6 +100,7 @@ impl Manager {
             satisfaction: 100,
             fan_approval: 50,
             team_id: None,
+            national_team_id: None,
             warning_stage: 0,
             career_stats: ManagerCareerStats::default(),
             career_history: Vec::new(),
@@ -103,6 +110,18 @@ impl Manager {
     pub fn hire(&mut self, team_id: String) {
         self.team_id = Some(team_id);
         self.warning_stage = 0;
+    }
+
+    /// Accept a national-team federation's invitation. Does not touch
+    /// `team_id` — the club job, if any, continues unaffected.
+    pub fn hire_national_team(&mut self, national_team_id: String) {
+        self.national_team_id = Some(national_team_id);
+    }
+
+    /// Step down from the national team (voluntary — federations don't fire
+    /// this manager in this milestone).
+    pub fn release_national_team(&mut self) {
+        self.national_team_id = None;
     }
 
     pub fn fire(&mut self, date: &str) {

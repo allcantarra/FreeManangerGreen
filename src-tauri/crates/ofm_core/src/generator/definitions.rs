@@ -55,10 +55,29 @@ pub struct TeamDef {
     pub play_style: String,
     #[serde(default, alias = "stadium_name")]
     pub stadium_name: String,
+    /// Fixed stadium capacity. When absent, capacity is randomised as before.
+    #[serde(default, alias = "stadium_capacity")]
+    pub stadium_capacity: Option<u32>,
     #[serde(default, alias = "reputation_range")]
     pub reputation_range: Option<[u32; 2]>,
     #[serde(default, alias = "finance_range")]
     pub finance_range: Option<[i64; 2]>,
+    /// Fixed annual wage budget. When absent, derived as 6% of `finance` as
+    /// before. Lets a data-driven pack set this straight from real squad
+    /// economics instead of inheriting the engine's fixed finance split.
+    #[serde(default, alias = "wage_budget_override")]
+    pub wage_budget_override: Option<i64>,
+    /// Fixed transfer budget. When absent, derived as 15% of `finance`.
+    #[serde(default, alias = "transfer_budget_override")]
+    pub transfer_budget_override: Option<i64>,
+    /// Whether the player can take over this club as manager. `true` (the
+    /// default) unless the pack marks it explicitly `false` — for clubs
+    /// whose real squad/facility data is too thin to run under human
+    /// control, but that still need to exist and play their fixtures with
+    /// generated players/staff so the competitions they belong to stay
+    /// complete.
+    #[serde(default, alias = "manageable")]
+    pub manageable: Option<bool>,
     /// Optional path to a logo/crest image, relative to the package root.
     /// Populated with an absolute path after the package is extracted.
     #[serde(default)]
@@ -66,6 +85,35 @@ pub struct TeamDef {
     /// Kit jersey pattern (Solid, Stripes, Hoops, HalfAndHalf, Diagonal).
     #[serde(default, alias = "kit_pattern")]
     pub kit_pattern: Option<String>,
+    /// Real past-season league record (position, W/D/L, goals), sourced from
+    /// external results data rather than generated. When present, the
+    /// engine trusts it as-is and never fabricates synthetic past-season
+    /// history for this club.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub history: Vec<TeamHistoryEntryDef>,
+}
+
+/// One real past season for a [`TeamDef`] — mirrors
+/// [`domain::team::TeamSeasonRecord`], authored directly instead of generated.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct TeamHistoryEntryDef {
+    pub season: u32,
+    pub league_position: u32,
+    #[serde(default)]
+    pub played: u32,
+    #[serde(default)]
+    pub won: u32,
+    #[serde(default)]
+    pub drawn: u32,
+    #[serde(default)]
+    pub lost: u32,
+    #[serde(default)]
+    pub goals_for: u32,
+    #[serde(default)]
+    pub goals_against: u32,
+    #[serde(default)]
+    pub competition_name: Option<String>,
 }
 
 fn default_play_style() -> String {
@@ -138,10 +186,15 @@ pub(super) fn default_teams_definition() -> TeamsDefinition {
                 },
                 play_style: t.play_style.to_string(),
                 stadium_name: format!("{} Arena", t.city),
+                stadium_capacity: None,
                 reputation_range: Some([300, 900]),
                 finance_range: Some([500_000, 10_000_000]),
+                wage_budget_override: None,
+                transfer_budget_override: None,
+                manageable: None,
                 logo: None,
                 kit_pattern: None,
+                history: Vec::new(),
             })
             .collect(),
     }

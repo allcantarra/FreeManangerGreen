@@ -327,6 +327,7 @@ impl GamePersistenceReader {
             board_objectives,
             season_context: domain::season::SeasonContext::default(),
             days_since_last_job_offer: None,
+            days_since_last_national_team_offer: None,
             available_staff_market_last_activity_date: meta
                 .available_staff_market_last_activity_date,
             vacant_team_days: serde_json::from_str(&meta.vacant_team_days_json).unwrap_or_default(),
@@ -400,6 +401,7 @@ mod tests {
                 team_id: "team-1".to_string(),
                 team_name: "Alpha FC".to_string(),
                 value: 27.0,
+                is_real: true,
             }),
             assist_king: None,
             player_of_year: None,

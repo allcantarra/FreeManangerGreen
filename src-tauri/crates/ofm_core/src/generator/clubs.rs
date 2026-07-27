@@ -349,10 +349,15 @@ pub fn generate_club_defs(config: &WorldGenConfig, rng: &mut impl Rng) -> Vec<Te
                 },
                 play_style: play_style.to_string(),
                 stadium_name: format!("{city} Arena"),
+                stadium_capacity: None,
                 reputation_range: Some([rep_lo, rep_hi]),
                 finance_range: Some([fin_lo, fin_hi]),
+                wage_budget_override: None,
+                transfer_budget_override: None,
+                manageable: None,
                 logo: None,
                 kit_pattern: None,
+                history: Vec::new(),
             });
         }
     }

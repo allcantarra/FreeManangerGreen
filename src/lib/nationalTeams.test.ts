@@ -35,6 +35,21 @@ function nationalTeam(overrides: Partial<NationalTeamData> = {}): NationalTeamDa
     squad_player_ids: [],
     reputation: 500,
     fixtures: [],
+    tactics: {
+      formation: "",
+      play_style: "Balanced",
+      player_roles: {},
+      tactics_phase: {} as unknown as NationalTeamData["tactics"]["tactics_phase"],
+      starting_xi_ids: [],
+      match_roles: {
+        captain: null,
+        vice_captain: null,
+        penalty_taker: null,
+        free_kick_taker: null,
+        corner_taker: null,
+      },
+    },
+    colors: { primary: "", secondary: "" },
     ...overrides,
   };
 }

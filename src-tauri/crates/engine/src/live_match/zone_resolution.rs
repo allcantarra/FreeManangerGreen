@@ -52,7 +52,7 @@ impl LiveMatchState {
         let press = self.effective_press(def_side);
         let ball_zone = self.ball_zone;
 
-        let buildup_mod = tactics_buildup_mod(&self.team_ref(att_side).tactics);
+        let buildup_mod = tactics_buildup_mod(&self.team_ref(att_side).tactics) * self.day_form(att_side);
         let success_chance = (pass_skill * 1.3 * buildup_mod) / (pass_skill * 1.3 * buildup_mod + press);
         if rng.random_range(0.0..1.0f64) < success_chance {
             let evt = MatchEvent::new(minute, EventType::PassCompleted, att_side, ball_zone)
@@ -114,8 +114,12 @@ impl LiveMatchState {
         let att_eff = att_rating
             * att_mod
             * crate::shared::home_mod(att_side, &self.config)
+            * self.day_form(att_side)
             * tactics_tempo_progression(&self.team_ref(att_side).tactics);
-        let def_eff = def_rating * def_mod * crate::shared::home_mod(def_side, &self.config);
+        let def_eff = def_rating
+            * def_mod
+            * crate::shared::home_mod(def_side, &self.config)
+            * self.day_form(def_side);
         let success = att_eff / (att_eff + def_eff);
 
         if rng.random_range(0.0..1.0f64) < success {
@@ -190,10 +194,14 @@ impl LiveMatchState {
             PlayStylePhase::Defense,
             false,
         ) * role_attribute_modifier(defender.role, PlayStylePhase::Defense);
-        let att_eff = att_rating * att_mod * crate::shared::home_mod(att_side, &self.config);
+        let att_eff = att_rating
+            * att_mod
+            * crate::shared::home_mod(att_side, &self.config)
+            * self.day_form(att_side);
         let def_eff = def_rating
             * def_mod
             * crate::shared::home_mod(def_side, &self.config)
+            * self.day_form(def_side)
             * tactics_shape_modifier(&self.team_ref(def_side).tactics);
         let success = att_eff / (att_eff + def_eff);
         let zone = Zone::attacking_third(att_side);
@@ -320,13 +328,15 @@ impl LiveMatchState {
         let shoot_raw =
             (shooter.shooting as f64 + shooter.composure as f64 + shooter.decisions as f64) / 3.0;
         let shoot_rating = self.condition_adjusted_skill(&shooter.id, shoot_raw)
-            * trait_bonus(&shooter, TraitContext::Shooting);
+            * trait_bonus(&shooter, TraitContext::Shooting)
+            * self.day_form(att_side);
         let gk_raw = (goalkeeper.handling as f64
             + goalkeeper.reflexes as f64
             + goalkeeper.positioning as f64)
             / 3.0;
         let gk_rating = self.condition_adjusted_skill(&goalkeeper.id, gk_raw)
-            * trait_bonus(&goalkeeper, TraitContext::Goalkeeping);
+            * trait_bonus(&goalkeeper, TraitContext::Goalkeeping)
+            * self.day_form(def_side);
 
         let accuracy =
             (self.config.shot_accuracy_base + (shoot_rating - 50.0) / 200.0).clamp(0.15, 0.85);

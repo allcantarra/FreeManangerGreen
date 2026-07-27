@@ -99,6 +99,9 @@ struct Cli {
 
     #[arg(long, help = "Injury probability per foul (default 0.03)")]
     injury_probability: Option<f64>,
+
+    #[arg(long, help = "Day-of-game form spread, std-dev around 1.0 (default 0.0 = off)")]
+    day_form_spread: Option<f64>,
 }
 
 #[derive(Clone, Copy, ValueEnum, Debug)]
@@ -163,6 +166,9 @@ fn main() {
     }
     if let Some(v) = cli.injury_probability {
         config.injury_probability = v;
+    }
+    if let Some(v) = cli.day_form_spread {
+        config.day_form_spread = v;
     }
 
     if cli.bench {

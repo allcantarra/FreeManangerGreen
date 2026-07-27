@@ -1,6 +1,6 @@
 mod team_builder;
 pub use team_builder::auto_select_set_pieces;
-use team_builder::build_team_with_bench;
+use team_builder::{build_national_team_with_bench, build_team_with_bench};
 pub(crate) use team_builder::domain_to_engine_role;
 pub(crate) use team_builder::domain_to_engine_tactics;
 
@@ -19,6 +19,16 @@ use engine::{LiveMatchState, MatchCommand, MatchConfig, MatchSnapshot, MinuteRes
 
 const LIVE_MATCH_NO_LEAGUE_ERROR: &str = "be.error.liveMatch.noLeague";
 const LIVE_MATCH_FIXTURE_NOT_FOUND_ERROR: &str = "be.error.liveMatch.fixtureNotFound";
+const LIVE_MATCH_NO_NATIONAL_TEAM_ERROR: &str = "be.error.liveMatch.noNationalTeam";
+
+/// What a `LiveMatchSession` was created from — decides how the finish path
+/// writes the report back (league/competition standings vs a national team's
+/// own fixture list, with no standings at all).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MatchSource {
+    Club,
+    NationalTeam,
+}
 
 fn resolve_match_role_assignment(
     assigned_id: &Option<String>,
@@ -112,6 +122,7 @@ pub struct LiveMatchSession {
     pub user_side: Option<Side>,
     pub ai_home: AiProfile,
     pub ai_away: AiProfile,
+    pub source: MatchSource,
 }
 
 impl LiveMatchSession {
@@ -234,7 +245,8 @@ pub fn create_live_match(
     let home_auto_selection = auto_select_set_pieces(game, &home_starter_ids);
     let away_auto_selection = auto_select_set_pieces(game, &away_starter_ids);
 
-    let config = MatchConfig::default();
+    let mut config = MatchConfig::default();
+    config.day_form_spread = engine::DAY_FORM_SPREAD_DEFAULT;
 
     let mut match_state = LiveMatchState::new(
         home_xi,
@@ -308,6 +320,139 @@ pub fn create_live_match(
         user_side,
         ai_home,
         ai_away,
+        source: MatchSource::Club,
+    })
+}
+
+/// National-team counterpart of `create_live_match`: both sides are built via
+/// `build_national_team_with_bench`, fixtures come from the acting nation's
+/// own `fixtures` vec (not a `League`), and there is no standings/round
+/// context — national fixtures don't belong to a table.
+pub fn create_national_team_live_match(
+    game: &Game,
+    nation_id: &str,
+    fixture_index: usize,
+    mode: MatchMode,
+    allows_extra_time: bool,
+) -> Result<LiveMatchSession, String> {
+    let nation = game
+        .national_teams
+        .iter()
+        .find(|n| n.id == nation_id)
+        .ok_or(LIVE_MATCH_NO_NATIONAL_TEAM_ERROR)?;
+    let fixture = nation
+        .fixtures
+        .get(fixture_index)
+        .ok_or(LIVE_MATCH_FIXTURE_NOT_FOUND_ERROR)?;
+
+    let home_team_id = fixture.home_team_id.clone();
+    let away_team_id = fixture.away_team_id.clone();
+
+    let (home_xi, home_bench) = build_national_team_with_bench(game, &home_team_id);
+    let (away_xi, away_bench) = build_national_team_with_bench(game, &away_team_id);
+    let home_starter_ids = home_xi
+        .players
+        .iter()
+        .map(|player| player.id.clone())
+        .collect::<Vec<_>>();
+    let away_starter_ids = away_xi
+        .players
+        .iter()
+        .map(|player| player.id.clone())
+        .collect::<Vec<_>>();
+    let home_match_roles = game
+        .national_teams
+        .iter()
+        .find(|n| n.id == home_team_id)
+        .map(|n| n.tactics.match_roles.clone())
+        .unwrap_or_default();
+    let away_match_roles = game
+        .national_teams
+        .iter()
+        .find(|n| n.id == away_team_id)
+        .map(|n| n.tactics.match_roles.clone())
+        .unwrap_or_default();
+    let home_auto_selection = auto_select_set_pieces(game, &home_starter_ids);
+    let away_auto_selection = auto_select_set_pieces(game, &away_starter_ids);
+
+    let mut config = MatchConfig::default();
+    config.day_form_spread = engine::DAY_FORM_SPREAD_DEFAULT;
+
+    let mut match_state = LiveMatchState::new(
+        home_xi,
+        away_xi,
+        config,
+        home_bench,
+        away_bench,
+        allows_extra_time,
+    );
+    apply_saved_match_roles(
+        &mut match_state,
+        Side::Home,
+        &home_match_roles,
+        &home_starter_ids,
+        home_auto_selection,
+    );
+    apply_saved_match_roles(
+        &mut match_state,
+        Side::Away,
+        &away_match_roles,
+        &away_starter_ids,
+        away_auto_selection,
+    );
+
+    let user_side = game.manager.national_team_id.as_ref().and_then(|nid| {
+        if *nid == home_team_id {
+            Some(Side::Home)
+        } else if *nid == away_team_id {
+            Some(Side::Away)
+        } else {
+            None
+        }
+    });
+
+    let home_rep = game
+        .national_teams
+        .iter()
+        .find(|n| n.id == home_team_id)
+        .map(|n| n.reputation)
+        .unwrap_or(500);
+    let away_rep = game
+        .national_teams
+        .iter()
+        .find(|n| n.id == away_team_id)
+        .map(|n| n.reputation)
+        .unwrap_or(500);
+
+    // Neither side has a manager rating worth reading here: the user's own
+    // side never consults its AI profile (apply_ai_decisions skips
+    // `user_side`), and no AI ever coaches a national team, so the opponent
+    // is always the reputation-only estimate.
+    let ai_home = AiProfile {
+        reputation: home_rep,
+        experience: (home_rep / 10).min(100) as u8,
+        personality: derive_personality(home_rep, None),
+    };
+    let ai_away = AiProfile {
+        reputation: away_rep,
+        experience: (away_rep / 10).min(100) as u8,
+        personality: derive_personality(away_rep, None),
+    };
+
+    Ok(LiveMatchSession {
+        match_state,
+        rng: StdRng::from_rng(&mut rand::rng()),
+        mode,
+        fixture_index,
+        competition_id: nation_id.to_string(),
+        round_matchday: fixture.matchday,
+        round_previous_standings: Vec::new(),
+        home_team_id,
+        away_team_id,
+        user_side,
+        ai_home,
+        ai_away,
+        source: MatchSource::NationalTeam,
     })
 }
 

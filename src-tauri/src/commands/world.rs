@@ -318,6 +318,23 @@ pub fn list_installed_packages(
 }
 
 /// Reject any package id that contains path separators or traversal tokens.
+/// Resolve a `pkg://<package-id>/<relative-path>` media reference to a data
+/// URL by reading the file straight out of the installed `.ofm` archive.
+/// Returns `None` (not an error) when the reference is malformed or missing so
+/// the frontend can fall back to the generated crest.
+#[tauri::command]
+pub fn read_media_asset(app_handle: tauri::AppHandle, path: String) -> Option<String> {
+    let rest = path.strip_prefix("pkg://")?;
+    let (id, rel) = rest.split_once('/')?;
+    validate_package_id(id).ok()?;
+    if rel.is_empty() || rel.contains("..") || rel.contains('\\') || rel.contains('\0') {
+        return None;
+    }
+    let dir = packages_dir(&app_handle).ok()?;
+    let archive = dir.join(format!("{id}.ofm"));
+    ofm_core::generator::read_logo_from_ofm(&archive, rel)
+}
+
 pub(crate) fn validate_package_id(id: &str) -> Result<(), String> {
     if id.is_empty()
         || id.contains('/')

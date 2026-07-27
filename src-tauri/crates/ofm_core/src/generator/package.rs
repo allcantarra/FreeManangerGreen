@@ -72,6 +72,32 @@ pub struct PlayerDef {
     pub overall: Option<u8>,
     #[serde(default)]
     pub attributes: Option<PlayerAttributes>,
+    /// Height in centimetres. When present and `attributes` is absent, nudges
+    /// the auto-generated physical attributes (aerial/strength up, pace down
+    /// for taller players, and vice-versa) instead of leaving them purely
+    /// random relative to `overall`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height_cm: Option<u16>,
+    /// Fixed potential rating (1-99, >= overall). When absent, potential is
+    /// randomised from age alone as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub potential: Option<u8>,
+    /// Fixed market value (and, by extension, wage — still `marketValue/200`
+    /// per year). When absent, both are derived from `overall`/age as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub market_value: Option<u64>,
+    /// Fixed contract expiry date ("YYYY-MM-DD"). When absent, a plausible
+    /// contract length is randomised as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contract_end: Option<String>,
+    /// Id of the club that owns this player's registration, when different
+    /// from `club` (the club he's currently turning out for on loan).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loan_from_club: Option<String>,
+    /// Loan expiry date ("YYYY-MM-DD"). Only meaningful alongside
+    /// `loan_from_club`; falls back to `contract_end` when omitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub loan_end: Option<String>,
     /// Optional path to a profile photo, relative to the package root.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub photo: Option<String>,
@@ -81,6 +107,29 @@ pub struct PlayerDef {
     /// If true, the player belongs to the club's youth / academy squad rather than the first team.
     #[serde(default, skip_serializing_if = "is_false")]
     pub youth: bool,
+    /// Real past-season career record (club, appearances, goals, assists per
+    /// season), sourced from external match data rather than generated. When
+    /// present, the engine trusts it as-is and never fabricates synthetic
+    /// past-season history for this player — real players get a real
+    /// career; only players with no such record fall back to the generator.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub career: Vec<CareerEntryDef>,
+}
+
+/// One real past season for a [`PlayerDef`] — mirrors
+/// [`domain::player::CareerEntry`], authored directly instead of generated.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct CareerEntryDef {
+    pub season: u32,
+    pub team_id: String,
+    pub team_name: String,
+    #[serde(default)]
+    pub appearances: u32,
+    #[serde(default)]
+    pub goals: u32,
+    #[serde(default)]
+    pub assists: u32,
 }
 
 fn is_false(v: &bool) -> bool {

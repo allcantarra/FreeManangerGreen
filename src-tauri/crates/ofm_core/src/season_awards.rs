@@ -767,6 +767,8 @@ mod tests {
             lost: 5,
             goals_for: 72,
             goals_against: 30,
+            is_real: true,
+            competition_name: None,
         });
         alpha.manager_id = Some("mgr1".to_string());
 
@@ -780,6 +782,8 @@ mod tests {
             lost: 7,
             goals_for: 65,
             goals_against: 35,
+            is_real: true,
+            competition_name: None,
         });
         beta.manager_id = Some("mgr2".to_string());
 
@@ -808,6 +812,8 @@ mod tests {
             lost: 5,
             goals_for: 30,
             goals_against: 18,
+            is_real: true,
+            competition_name: None,
         });
         alpha.manager_id = Some("mgr1".to_string());
 
