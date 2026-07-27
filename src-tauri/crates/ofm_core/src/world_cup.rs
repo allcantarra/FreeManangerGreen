@@ -74,7 +74,7 @@ pub fn is_world_cup_competition(competition: &League) -> bool {
 }
 
 /// Player OVRs per nation, strongest first (non-retired players only).
-fn national_pools(game: &Game) -> BTreeMap<String, Vec<u8>> {
+pub(crate) fn national_pools(game: &Game) -> BTreeMap<String, Vec<u8>> {
     let mut pools: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     for player in game.players.iter().filter(|player| !player.retired) {
         let nation = if player.football_nation.is_empty() {
@@ -91,7 +91,7 @@ fn national_pools(game: &Game) -> BTreeMap<String, Vec<u8>> {
 }
 
 /// Average OVR of a pool's best XI.
-fn pool_strength(ovrs: &[u8]) -> f64 {
+pub(crate) fn pool_strength(ovrs: &[u8]) -> f64 {
     let xi: Vec<u8> = ovrs.iter().copied().take(11).collect();
     if xi.is_empty() {
         return 0.0;
@@ -146,7 +146,7 @@ fn select_field(game: &Game, format: &WorldCupFormat) -> Vec<String> {
     field
 }
 
-fn national_team_id(code: &str) -> String {
+pub(crate) fn national_team_id(code: &str) -> String {
     format!("nt-{}", code.to_lowercase())
 }
 
@@ -340,7 +340,7 @@ fn draw_world_cup_groups(
 
 /// Top up thin national pools with generated free agents and (re)build the
 /// national-team squads for every nation in the field.
-fn prepare_national_squads(game: &mut Game, field: &[String]) {
+pub(crate) fn prepare_national_squads(game: &mut Game, field: &[String]) {
     let pools = national_pools(game);
     for code in field {
         let have = pools.get(code).map(|ovrs| ovrs.len()).unwrap_or(0);
@@ -351,6 +351,17 @@ fn prepare_national_squads(game: &mut Game, field: &[String]) {
     }
 
     for code in field {
+        // A human-managed national team keeps whatever squad its manager
+        // called up — never silently overwritten by the auto-convocação
+        // that every other nation still gets.
+        if game
+            .national_teams
+            .iter()
+            .any(|team| &team.football_nation == code && team.manager_id.is_some())
+        {
+            continue;
+        }
+
         let mut squad: Vec<(String, u8)> = game
             .players
             .iter()
@@ -388,6 +399,7 @@ fn prepare_national_squads(game: &mut Game, field: &[String]) {
             );
             team.squad_player_ids = squad_player_ids;
             team.name_key = nation_name_key;
+            team.colors = nations::national_team_colors(code);
             game.national_teams.push(team);
         }
     }
@@ -480,8 +492,9 @@ pub fn schedule_world_cup_with_field(
     let cup_id = cup.id.clone();
     game.competitions.push(cup);
     if !game.active_competition_ids.is_empty() {
-        game.active_competition_ids.push(cup_id);
+        game.active_competition_ids.push(cup_id.clone());
     }
+    crate::national_team::mirror_competition_fixtures_into_national_teams(game, &cup_id);
 
     // The whole world hears about a World Cup, participant or not.
     let kickoff_news_id = format!("world_cup_kickoff_{year}");
@@ -793,7 +806,7 @@ fn season_window_dates(start_year: i32) -> Vec<String> {
     crate::national_team::international_window_dates(start)
 }
 
-fn standing_order(a: &StandingEntry, b: &StandingEntry) -> std::cmp::Ordering {
+pub(crate) fn standing_order(a: &StandingEntry, b: &StandingEntry) -> std::cmp::Ordering {
     b.points
         .cmp(&a.points)
         .then(b.goal_difference().cmp(&a.goal_difference()))
@@ -922,8 +935,9 @@ pub fn schedule_world_cup_qualifying(
     let competition_id = competition.id.clone();
     game.competitions.push(competition);
     if !game.active_competition_ids.is_empty() {
-        game.active_competition_ids.push(competition_id);
+        game.active_competition_ids.push(competition_id.clone());
     }
+    crate::national_team::mirror_competition_fixtures_into_national_teams(game, &competition_id);
 
     // News: the qualifying campaign gets under way.
     let news_id = format!("world_cup_qualifying_{wc_year}");
@@ -1194,7 +1208,7 @@ fn decided_playoff_winners(game: &Game, year: u32) -> Option<Vec<String>> {
 /// preliminary winner, the top seed meeting the winner of the weaker-seeded
 /// tie — and completing the finals simply decides the two berths, with no
 /// further round.
-fn advance_world_cup_playoff(cup: &mut League) {
+pub(crate) fn advance_world_cup_playoff(cup: &mut League) {
     let rounds_before = cup.knockout_rounds.len();
     crate::schedule::advance_knockout_round_with(cup, |winners, seeds| {
         if seeds.is_empty() {
@@ -1321,8 +1335,9 @@ fn stage_world_cup_playoff_if_ready(game: &mut Game, today: &str) {
 
     game.competitions.push(cup);
     if !game.active_competition_ids.is_empty() {
-        game.active_competition_ids.push(competition_id);
+        game.active_competition_ids.push(competition_id.clone());
     }
+    crate::national_team::mirror_competition_fixtures_into_national_teams(game, &competition_id);
 
     // News: the playoff line-up is set.
     let news_id = format!("world_cup_playoff_draw_{year}");
@@ -1550,6 +1565,23 @@ pub fn qualified_field_from_game(
 /// announcing the champion when the final is decided. Returns the number of
 /// fixtures simulated.
 pub fn process_world_cup_fixtures_due(game: &mut Game, today: &str, rng: &mut impl Rng) -> usize {
+    // The human manager's own national team (if any) plays its World Cup
+    // fixtures live instead — the frontend detects the fixture (mirrored
+    // onto `NationalTeam.fixtures` by `mirror_competition_fixtures_into_national_teams`)
+    // and routes to a live-match session before this ever runs, exactly
+    // like a club or bilateral fixture. Skip it here too so an app-restart
+    // re-run of process_day never auto-resolves a match the user hasn't
+    // actually played yet.
+    let skip_nation_id = game.manager.national_team_id.clone();
+    process_world_cup_fixtures_due_except(game, today, rng, skip_nation_id.as_deref())
+}
+
+fn process_world_cup_fixtures_due_except(
+    game: &mut Game,
+    today: &str,
+    rng: &mut impl Rng,
+    skip_nation_id: Option<&str>,
+) -> usize {
     let competition_indices: Vec<usize> = game
         .competitions
         .iter()
@@ -1565,7 +1597,10 @@ pub fn process_world_cup_fixtures_due(game: &mut Game, today: &str, rng: &mut im
             .iter()
             .enumerate()
             .filter(|(_, fixture)| {
-                fixture.date == today && fixture.status == FixtureStatus::Scheduled
+                fixture.date == today
+                    && fixture.status == FixtureStatus::Scheduled
+                    && Some(fixture.home_team_id.as_str()) != skip_nation_id
+                    && Some(fixture.away_team_id.as_str()) != skip_nation_id
             })
             .map(|(fixture_index, _)| fixture_index)
             .collect();
@@ -1625,6 +1660,11 @@ pub fn process_world_cup_fixtures_due(game: &mut Game, today: &str, rng: &mut im
                 home_goals,
                 away_goals,
                 home_penalties.is_some(),
+            );
+            let competition_id = game.competitions[competition_index].id.clone();
+            crate::national_team::mirror_competition_fixtures_into_national_teams(
+                game,
+                &competition_id,
             );
             simulated += 1;
         }
@@ -2472,6 +2512,88 @@ mod tests {
             .expect("the champion is recorded for the hall of fame");
         assert_eq!(record.year, 2026);
         assert!(!record.nation_name.is_empty());
+    }
+
+    #[test]
+    fn user_national_team_fixture_is_skipped_by_auto_sim_until_synced_live() {
+        let mut game = empty_game();
+        schedule_world_cup(&mut game, kickoff(2026), &FORMAT_16);
+        let user_nation_id = game.national_teams[0].id.clone();
+        game.manager.national_team_id = Some(user_nation_id.clone());
+        let mut rng = StdRng::seed_from_u64(11);
+
+        let mut live_matches_synced = 0;
+        for _ in 0..300 {
+            let next_date = game
+                .competitions
+                .iter()
+                .filter(|c| is_world_cup_competition(c))
+                .flat_map(|c| c.fixtures.iter())
+                .filter(|f| f.status == FixtureStatus::Scheduled)
+                .map(|f| f.date.clone())
+                .min();
+            let Some(date) = next_date else {
+                break;
+            };
+            process_world_cup_fixtures_due(&mut game, &date, &mut rng);
+
+            // The auto-sim path must have left any fixture involving the
+            // user's own nation untouched — resolve it "live" ourselves,
+            // exactly like `apply_live_match_report` would from a played
+            // match, then let `sync_national_fixture_result` propagate it
+            // into the competition so the bracket keeps advancing.
+            let due_user_fixture_id = game
+                .competitions
+                .iter()
+                .filter(|c| is_world_cup_competition(c))
+                .flat_map(|c| c.fixtures.iter())
+                .find(|f| {
+                    f.date == date
+                        && f.status == FixtureStatus::Scheduled
+                        && (f.home_team_id == user_nation_id || f.away_team_id == user_nation_id)
+                })
+                .map(|f| f.id.clone());
+
+            if let Some(fixture_id) = due_user_fixture_id {
+                live_matches_synced += 1;
+                let team_index = game
+                    .national_teams
+                    .iter()
+                    .position(|n| n.id == user_nation_id)
+                    .unwrap();
+                let fixture_index = game.national_teams[team_index]
+                    .fixtures
+                    .iter()
+                    .position(|f| f.id == fixture_id)
+                    .unwrap();
+                game.national_teams[team_index].fixtures[fixture_index].status =
+                    FixtureStatus::Completed;
+                game.national_teams[team_index].fixtures[fixture_index].result = Some(MatchResult {
+                    home_goals: 1,
+                    away_goals: 0,
+                    home_scorers: vec![],
+                    away_scorers: vec![],
+                    report: None,
+                    home_penalties: None,
+                    away_penalties: None,
+                });
+                crate::national_team::sync_national_fixture_result(&mut game, &fixture_id);
+            }
+        }
+
+        assert!(
+            live_matches_synced >= 3,
+            "the user's nation should have played every one of its 3 group fixtures live"
+        );
+        let cup = game
+            .competitions
+            .iter()
+            .find(|c| is_world_cup_competition(c))
+            .unwrap();
+        assert!(
+            cup.knockout_rounds.iter().all(|round| round.completed),
+            "the tournament still reaches a decided bracket when the user's fixtures are live-resolved"
+        );
     }
 
     /// The international windows of the season starting in `year`'s August.

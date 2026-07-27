@@ -1,10 +1,15 @@
 //! National-team scheduling and simulation.
 //!
-//! National teams are non-playable in this milestone. They contest FIFA-style
-//! friendlies during international windows; results are derived from squad
-//! strength and the called-up players carry fatigue, fitness, morale, and
-//! injury risk back to their clubs (full carry-back over the shared
-//! [`Player`](domain::player::Player) records).
+//! National teams contest FIFA-style friendlies during international windows;
+//! results are derived from squad strength and the called-up players carry
+//! fatigue, fitness, morale, and injury risk back to their clubs (full
+//! carry-back over the shared [`Player`](domain::player::Player) records).
+//!
+//! Every national team is scoreline-only auto-sim EXCEPT the human manager's
+//! own (`NationalTeam.manager_id == game.manager.id`), which the frontend
+//! routes to a live-match session instead (see
+//! `live_match_manager::create_national_team_live_match`); its result is
+//! applied via `apply_live_match_report` rather than `play_national_match`.
 
 use std::collections::HashMap;
 
@@ -116,10 +121,26 @@ pub fn process_national_team_fixtures_due(
     today: &str,
     rng: &mut impl Rng,
 ) -> usize {
+    // The human manager's own national team (if any) plays its fixtures live
+    // instead — the frontend detects that fixture and routes to a live-match
+    // session before this ever runs, exactly like a club fixture. Skip it
+    // here too so an app-restart re-run of process_day never auto-resolves a
+    // match the user hasn't actually played yet.
+    let skip_nation_id = game.manager.national_team_id.clone();
+    process_national_team_fixtures_due_except(game, today, rng, skip_nation_id.as_deref())
+}
+
+fn process_national_team_fixtures_due_except(
+    game: &mut Game,
+    today: &str,
+    rng: &mut impl Rng,
+    skip_nation_id: Option<&str>,
+) -> usize {
     let due: Vec<(usize, usize)> = game
         .national_teams
         .iter()
         .enumerate()
+        .filter(|(_, team)| Some(team.id.as_str()) != skip_nation_id)
         .flat_map(|(team_index, team)| {
             team.fixtures
                 .iter()
@@ -162,6 +183,173 @@ pub fn process_national_team_fixtures_due(
         simulated += 1;
     }
     simulated
+}
+
+/// Apply a completed **live-match** report to a national-team fixture the
+/// human manager just played — the interactive counterpart of the auto-sim
+/// path above. Marks the fixture, records world history, and carries
+/// fatigue/injury/morale back to both squads' club players, same as
+/// `process_national_team_fixtures_due`, just fed by the engine's real report
+/// instead of a sampled scoreline.
+pub fn apply_live_match_report(
+    game: &mut Game,
+    team_index: usize,
+    fixture_index: usize,
+    report: &engine::MatchReport,
+    rng: &mut impl Rng,
+) {
+    let (home_id, away_id, fixture_id) = {
+        let fixture = &game.national_teams[team_index].fixtures[fixture_index];
+        (
+            fixture.home_team_id.clone(),
+            fixture.away_team_id.clone(),
+            fixture.id.clone(),
+        )
+    };
+
+    let home_scorers: Vec<GoalEvent> = report
+        .goals
+        .iter()
+        .filter(|g| g.side == engine::Side::Home)
+        .map(|g| GoalEvent {
+            player_id: g.scorer_id.clone(),
+            minute: g.minute,
+        })
+        .collect();
+    let away_scorers: Vec<GoalEvent> = report
+        .goals
+        .iter()
+        .filter(|g| g.side == engine::Side::Away)
+        .map(|g| GoalEvent {
+            player_id: g.scorer_id.clone(),
+            minute: g.minute,
+        })
+        .collect();
+
+    let fixture = &mut game.national_teams[team_index].fixtures[fixture_index];
+    fixture.status = FixtureStatus::Completed;
+    fixture.result = Some(MatchResult {
+        home_goals: report.home_goals,
+        away_goals: report.away_goals,
+        home_scorers,
+        away_scorers,
+        report: None,
+        home_penalties: report.home_penalties,
+        away_penalties: report.away_penalties,
+    });
+
+    game.world_history.apply_national_result(
+        &crate::world_cup::nation_code_of_national_team(&home_id),
+        &crate::world_cup::nation_code_of_national_team(&away_id),
+        report.home_goals,
+        report.away_goals,
+        false,
+    );
+
+    let home_squad = squad_ids_for(game, &home_id);
+    let away_squad = squad_ids_for(game, &away_id);
+    apply_carry_back(game, &home_squad, report.home_goals, report.away_goals, rng);
+    apply_carry_back(game, &away_squad, report.away_goals, report.home_goals, rng);
+
+    sync_national_fixture_result(game, &fixture_id);
+}
+
+/// After a national-team tournament's draw or a knockout advance adds
+/// fixtures to its competition (World Cup, Euro, Copa América — anything
+/// whose fixtures the user's own nation might need to play live), mirror
+/// any fixture not yet present onto BOTH participating `NationalTeam.fixtures`
+/// lists. Unlike a friendly (stored on the home team only — see
+/// `schedule_national_team_friendlies`), a tournament fixture must be
+/// findable regardless of which side the user's own nation was drawn on, so
+/// `scheduled_user_national_fixture` (time_advancement.rs) can route it to a
+/// live-match session instead of letting it fall through to auto-sim.
+pub fn mirror_competition_fixtures_into_national_teams(game: &mut Game, competition_id: &str) {
+    let Some(competition) = game.competitions.iter().find(|c| c.id == competition_id) else {
+        return;
+    };
+    let mirrored_ids: std::collections::HashSet<String> = game
+        .national_teams
+        .iter()
+        .flat_map(|nation| nation.fixtures.iter().map(|fixture| fixture.id.clone()))
+        .collect();
+    let new_fixtures: Vec<Fixture> = competition
+        .fixtures
+        .iter()
+        .filter(|fixture| !mirrored_ids.contains(&fixture.id))
+        .cloned()
+        .collect();
+
+    for fixture in new_fixtures {
+        for nation_id in [fixture.home_team_id.as_str(), fixture.away_team_id.as_str()] {
+            if let Some(nation) = game.national_teams.iter_mut().find(|n| n.id == nation_id) {
+                nation.fixtures.push(fixture.clone());
+            }
+        }
+    }
+}
+
+/// After a live-played national fixture is recorded on the user's own
+/// `NationalTeam.fixtures` entry, propagate the same result to the other
+/// participating nation's mirrored copy and — when this fixture belongs to a
+/// real tournament rather than a friendly — to the competition's own
+/// fixture, advancing its group table / knockout bracket exactly like the
+/// auto-sim day-processing path would have. Champion announcement itself
+/// isn't triggered here: the next `process_world_cup_fixtures_due` /
+/// `process_continental_cup_fixtures_due` pass (already re-run right after a
+/// live match via `finish_live_match_day`) checks for a decided champion
+/// unconditionally every time, so it picks this up on its own.
+pub fn sync_national_fixture_result(game: &mut Game, fixture_id: &str) {
+    let Some(mirrored) = game.national_teams.iter().find_map(|nation| {
+        nation
+            .fixtures
+            .iter()
+            .find(|fixture| fixture.id == fixture_id)
+            .cloned()
+    }) else {
+        return;
+    };
+
+    for nation_id in [mirrored.home_team_id.as_str(), mirrored.away_team_id.as_str()] {
+        if let Some(nation) = game.national_teams.iter_mut().find(|n| n.id == nation_id)
+            && let Some(fixture) = nation.fixtures.iter_mut().find(|f| f.id == fixture_id)
+        {
+            fixture.status = mirrored.status.clone();
+            fixture.result = mirrored.result.clone();
+        }
+    }
+
+    if mirrored.competition_id == INTERNATIONAL_FRIENDLY_COMPETITION_ID {
+        return;
+    }
+    let Some(competition_index) = game
+        .competitions
+        .iter()
+        .position(|competition| competition.id == mirrored.competition_id)
+    else {
+        return;
+    };
+    let Some(fixture_index) = game.competitions[competition_index]
+        .fixtures
+        .iter()
+        .position(|fixture| fixture.id == fixture_id)
+    else {
+        return;
+    };
+    {
+        let fixture = &mut game.competitions[competition_index].fixtures[fixture_index];
+        fixture.status = mirrored.status.clone();
+        fixture.result = mirrored.result.clone();
+    }
+
+    let competition = &mut game.competitions[competition_index];
+    crate::group_stage::process_completed_fixture(competition, fixture_index);
+    if crate::world_cup::is_world_cup_playoff(competition) {
+        crate::world_cup::advance_world_cup_playoff(competition);
+    } else {
+        crate::schedule::advance_knockout_competition_round(competition);
+    }
+
+    mirror_competition_fixtures_into_national_teams(game, &mirrored.competition_id);
 }
 
 /// Play one national-team match between two squads: derive the scoreline from
@@ -643,5 +831,134 @@ mod tests {
             home_total > away_total,
             "a much stronger home side should outscore the weaker one (home {home_total} vs away {away_total})"
         );
+    }
+
+    fn make_tournament_competition(id: &str, fixtures: Vec<Fixture>) -> domain::league::League {
+        let mut competition = domain::league::League::new(
+            id.to_string(),
+            "Test Cup".to_string(),
+            2026,
+            &["nt-eng".to_string(), "nt-bra".to_string(), "nt-fra".to_string(), "nt-ger".to_string()],
+        );
+        competition.kind = domain::league::CompetitionType::InternationalNation;
+        competition.scope = domain::league::CompetitionScope::International;
+        competition.rules.format = domain::league::CompetitionFormat::GroupAndKnockout;
+        competition.groups.push(domain::league::GroupState {
+            id: format!("{id}-group-A"),
+            name: "A".to_string(),
+            team_ids: vec!["nt-eng".to_string(), "nt-bra".to_string(), "nt-fra".to_string(), "nt-ger".to_string()],
+            standings: vec![
+                domain::league::StandingEntry::new("nt-eng".to_string()),
+                domain::league::StandingEntry::new("nt-bra".to_string()),
+                domain::league::StandingEntry::new("nt-fra".to_string()),
+                domain::league::StandingEntry::new("nt-ger".to_string()),
+            ],
+        });
+        competition.fixtures = fixtures;
+        competition
+    }
+
+    fn make_tournament_fixture(id: &str, competition_id: &str, home: &str, away: &str, date: &str) -> Fixture {
+        Fixture {
+            id: id.to_string(),
+            competition_id: competition_id.to_string(),
+            matchday: 1,
+            date: date.to_string(),
+            home_team_id: home.to_string(),
+            away_team_id: away.to_string(),
+            competition: FixtureCompetition::InternationalNation,
+            status: FixtureStatus::Scheduled,
+            result: None,
+        }
+    }
+
+    #[test]
+    fn mirror_pushes_fixture_onto_both_participating_nations() {
+        let mut game = empty_game();
+        game.national_teams = vec![
+            make_national_team("nt-eng", "ENG", &["p1"]),
+            make_national_team("nt-bra", "BRA", &["p2"]),
+        ];
+        let fixture = make_tournament_fixture("wc-f1", "cup-1", "nt-eng", "nt-bra", "2026-06-10");
+        game.competitions.push(make_tournament_competition("cup-1", vec![fixture]));
+
+        mirror_competition_fixtures_into_national_teams(&mut game, "cup-1");
+
+        assert_eq!(game.national_teams[0].fixtures.len(), 1, "home nation gets a copy");
+        assert_eq!(game.national_teams[1].fixtures.len(), 1, "away nation gets a copy too");
+        assert_eq!(game.national_teams[0].fixtures[0].id, "wc-f1");
+        assert_eq!(game.national_teams[1].fixtures[0].id, "wc-f1");
+    }
+
+    #[test]
+    fn mirror_is_idempotent_and_only_copies_new_fixtures() {
+        let mut game = empty_game();
+        game.national_teams = vec![
+            make_national_team("nt-eng", "ENG", &["p1"]),
+            make_national_team("nt-bra", "BRA", &["p2"]),
+        ];
+        let fixture = make_tournament_fixture("wc-f1", "cup-1", "nt-eng", "nt-bra", "2026-06-10");
+        game.competitions.push(make_tournament_competition("cup-1", vec![fixture]));
+
+        mirror_competition_fixtures_into_national_teams(&mut game, "cup-1");
+        mirror_competition_fixtures_into_national_teams(&mut game, "cup-1");
+
+        assert_eq!(game.national_teams[0].fixtures.len(), 1, "no duplicate on a second call");
+    }
+
+    #[test]
+    fn sync_propagates_result_to_the_other_nation_and_the_competition_fixture() {
+        let mut game = empty_game();
+        game.national_teams = vec![
+            make_national_team("nt-eng", "ENG", &["p1"]),
+            make_national_team("nt-bra", "BRA", &["p2"]),
+        ];
+        let fixture = make_tournament_fixture("wc-f1", "cup-1", "nt-eng", "nt-bra", "2026-06-10");
+        game.competitions.push(make_tournament_competition("cup-1", vec![fixture]));
+        mirror_competition_fixtures_into_national_teams(&mut game, "cup-1");
+
+        // The user plays it live: only the home nation's mirrored copy is
+        // updated directly, exactly like `apply_live_match_report` does.
+        let result = MatchResult {
+            home_goals: 2,
+            away_goals: 1,
+            home_scorers: vec![],
+            away_scorers: vec![],
+            report: None,
+            home_penalties: None,
+            away_penalties: None,
+        };
+        game.national_teams[0].fixtures[0].status = FixtureStatus::Completed;
+        game.national_teams[0].fixtures[0].result = Some(result.clone());
+
+        sync_national_fixture_result(&mut game, "wc-f1");
+
+        assert_eq!(
+            game.national_teams[1].fixtures[0].status,
+            FixtureStatus::Completed,
+            "the other nation's mirrored copy picks up the result too"
+        );
+        assert_eq!(
+            game.national_teams[1].fixtures[0].result.as_ref().map(|r| r.home_goals),
+            Some(2)
+        );
+
+        let competition = &game.competitions[0];
+        let competition_fixture = competition.fixtures.iter().find(|f| f.id == "wc-f1").unwrap();
+        assert_eq!(competition_fixture.status, FixtureStatus::Completed);
+        assert_eq!(competition_fixture.result.as_ref().unwrap().home_goals, 2);
+        // Group table processed for the winner.
+        let group = &competition.groups[0];
+        let eng_standing = group.standings.iter().find(|s| s.team_id == "nt-eng").unwrap();
+        assert_eq!(eng_standing.points, 3, "the group table advanced from the synced result");
+    }
+
+    #[test]
+    fn sync_ignores_a_friendly_fixture_id_it_does_not_recognise() {
+        let mut game = empty_game();
+        game.national_teams = vec![make_national_team("nt-eng", "ENG", &["p1"])];
+        // No fixture with this id exists anywhere — must be a no-op, not a panic.
+        sync_national_fixture_result(&mut game, "does-not-exist");
+        assert!(game.national_teams[0].fixtures.is_empty());
     }
 }

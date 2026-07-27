@@ -40,6 +40,12 @@ export interface TeamSeasonRecord {
   lost: number;
   goals_for: number;
   goals_against: number;
+  /** True for a season sourced from real results (imported or actually
+   * played this career); false for one the history generator invented. */
+  is_real?: boolean;
+  /** The league/cup this table position belongs to. Absent for fabricated
+   * backstory and for records predating this field. */
+  competition_name?: string | null;
 }
 
 export type PlayerRole =
@@ -148,6 +154,10 @@ export interface TeamData {
   tactics_phase?: TacticsPhaseSettings;
   form: string[];
   history: TeamSeasonRecord[];
+  /** false when a pack marks the club too data-incomplete for the player to
+   * manage (still fields a side and plays fixtures normally). Absent on
+   * older saves/packs — treat as manageable. */
+  manageable?: boolean;
 }
 
 export interface PlayerSeasonStats {
@@ -175,6 +185,9 @@ export interface CareerEntry {
   appearances: number;
   goals: number;
   assists: number;
+  /** True for a season sourced from real imported data, or one actually
+   * played out this career; false for fabricated backstory. */
+  is_real?: boolean;
 }
 
 export type PlayerMovementKind =
@@ -502,6 +515,9 @@ export interface ManagerData {
   satisfaction: number;
   fan_approval: number;
   team_id: string | null;
+  /** The national team this manager coaches, held alongside `team_id` — a
+   * manager can run a club and a national team at the same time. */
+  national_team_id?: string | null;
   warning_stage?: number;
   career_stats: ManagerCareerStats;
   career_history: ManagerCareerEntry[];
@@ -630,16 +646,63 @@ export interface WorldCupChampionData {
   nation_name: string;
 }
 
+export interface EuroChampionData {
+  year: number;
+  nation_code: string;
+  nation_name: string;
+}
+
+export interface CopaAmericaChampionData {
+  year: number;
+  nation_code: string;
+  nation_name: string;
+}
+
+export interface HistoricalPlayerAwardWinnerData {
+  player_id: string;
+  player_name: string;
+  team_id: string;
+  team_name: string;
+  value: number;
+  /** True when sourced from the player's real imported career; false for a
+   * generator-invented winner (always false for rating-based awards, which
+   * have no real data source at all). */
+  is_real?: boolean;
+}
+
+export interface HistoricalSeasonAwardsRecordData {
+  season: number;
+  golden_boot?: HistoricalPlayerAwardWinnerData | null;
+  assist_king?: HistoricalPlayerAwardWinnerData | null;
+  player_of_year?: HistoricalPlayerAwardWinnerData | null;
+  clean_sheet_king?: HistoricalPlayerAwardWinnerData | null;
+  most_appearances?: HistoricalPlayerAwardWinnerData | null;
+  young_player?: HistoricalPlayerAwardWinnerData | null;
+}
+
+export interface NationalTeamTacticsData {
+  formation: string;
+  play_style: string;
+  player_roles: Record<string, PlayerRole>;
+  tactics_phase: TacticsPhaseSettings;
+  starting_xi_ids: string[];
+  match_roles: TeamMatchRolesData;
+}
+
 export interface NationalTeamData {
   id: string;
   name: string;
   football_nation: string;
   region_id?: string | null;
   squad_player_ids: string[];
-  manager_name?: string | null;
+  /// The `Manager.id` coaching this national team, if any — only set for the
+  /// human manager's own selection in this milestone.
+  manager_id?: string | null;
   reputation: number;
   fixtures: FixtureData[];
   name_key?: string | null;
+  tactics: NationalTeamTacticsData;
+  colors: TeamColors;
 }
 
 export interface WorldRegionData {
@@ -759,6 +822,9 @@ export interface GameStateData {
   national_teams?: NationalTeamData[];
   world_history?: {
     world_cup_champions?: WorldCupChampionData[];
+    season_awards?: HistoricalSeasonAwardsRecordData[];
+    euro_champions?: EuroChampionData[];
+    copa_america_champions?: CopaAmericaChampionData[];
   };
   // Authored competition definitions (resolved at game creation; present on
   // imported worlds that ship their own competitions).

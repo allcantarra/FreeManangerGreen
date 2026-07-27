@@ -16,6 +16,18 @@ pub struct WorldHistoryArchive {
     /// awarded). The host auto-qualifies and is seeded into Pot 1.
     #[serde(default)]
     pub world_cup_hosts: Vec<WorldCupHostRecord>,
+    /// A nation crowned at a Euro — same shape/semantics as
+    /// `world_cup_champions`, kept as its own field rather than a shared enum
+    /// so a save from before this competition existed still deserializes.
+    #[serde(default)]
+    pub euro_champions: Vec<EuroChampionRecord>,
+    #[serde(default)]
+    pub euro_hosts: Vec<EuroHostRecord>,
+    /// A nation crowned at a Copa América.
+    #[serde(default)]
+    pub copa_america_champions: Vec<CopaAmericaChampionRecord>,
+    #[serde(default)]
+    pub copa_america_hosts: Vec<CopaAmericaHostRecord>,
 }
 
 /// The host nation awarded a future World Cup.
@@ -36,6 +48,38 @@ pub struct NationRankingRecord {
 /// A nation crowned at a World Cup — the game world's highest honour.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct WorldCupChampionRecord {
+    pub year: u32,
+    pub nation_code: String,
+    pub nation_name: String,
+}
+
+/// The host nation awarded a future Euro.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EuroHostRecord {
+    pub year: u32,
+    pub nation_code: String,
+    pub nation_name: String,
+}
+
+/// A nation crowned at a Euro.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EuroChampionRecord {
+    pub year: u32,
+    pub nation_code: String,
+    pub nation_name: String,
+}
+
+/// The host nation awarded a future Copa América.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CopaAmericaHostRecord {
+    pub year: u32,
+    pub nation_code: String,
+    pub nation_name: String,
+}
+
+/// A nation crowned at a Copa América.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct CopaAmericaChampionRecord {
     pub year: u32,
     pub nation_code: String,
     pub nation_name: String,
@@ -76,6 +120,15 @@ pub struct HistoricalPlayerAwardWinner {
     pub team_id: String,
     pub team_name: String,
     pub value: f64,
+    /// True when `value` comes from the player's real imported career (goals/
+    /// assists/appearances from actual match data). False for anything the
+    /// generator invented, including every record predating this field —
+    /// some categories (rating-based Player/Young Player of the Season,
+    /// Clean Sheet King) have no real data source at all and are always
+    /// false. A screen presenting these as history shouldn't mix real and
+    /// fabricated winners without telling them apart.
+    #[serde(default)]
+    pub is_real: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -238,6 +291,82 @@ impl WorldHistoryArchive {
             .map(|record| record.nation_code.as_str())
     }
 
+    /// Record (or replace) a nation crowned at a Euro.
+    pub fn record_euro_champion(&mut self, record: EuroChampionRecord) {
+        if let Some(existing) = self
+            .euro_champions
+            .iter_mut()
+            .find(|existing| existing.year == record.year)
+        {
+            *existing = record;
+        } else {
+            self.euro_champions.push(record);
+        }
+        self.euro_champions
+            .sort_by(|left, right| right.year.cmp(&left.year));
+    }
+
+    /// Record (or replace) the host awarded a Euro year.
+    pub fn record_euro_host(&mut self, record: EuroHostRecord) {
+        if let Some(existing) = self
+            .euro_hosts
+            .iter_mut()
+            .find(|existing| existing.year == record.year)
+        {
+            *existing = record;
+        } else {
+            self.euro_hosts.push(record);
+        }
+        self.euro_hosts
+            .sort_by(|left, right| left.year.cmp(&right.year));
+    }
+
+    /// The confirmed host nation code for a Euro year, if any.
+    pub fn euro_host(&self, year: u32) -> Option<&str> {
+        self.euro_hosts
+            .iter()
+            .find(|record| record.year == year)
+            .map(|record| record.nation_code.as_str())
+    }
+
+    /// Record (or replace) a nation crowned at a Copa América.
+    pub fn record_copa_america_champion(&mut self, record: CopaAmericaChampionRecord) {
+        if let Some(existing) = self
+            .copa_america_champions
+            .iter_mut()
+            .find(|existing| existing.year == record.year)
+        {
+            *existing = record;
+        } else {
+            self.copa_america_champions.push(record);
+        }
+        self.copa_america_champions
+            .sort_by(|left, right| right.year.cmp(&left.year));
+    }
+
+    /// Record (or replace) the host awarded a Copa América year.
+    pub fn record_copa_america_host(&mut self, record: CopaAmericaHostRecord) {
+        if let Some(existing) = self
+            .copa_america_hosts
+            .iter_mut()
+            .find(|existing| existing.year == record.year)
+        {
+            *existing = record;
+        } else {
+            self.copa_america_hosts.push(record);
+        }
+        self.copa_america_hosts
+            .sort_by(|left, right| left.year.cmp(&right.year));
+    }
+
+    /// The confirmed host nation code for a Copa América year, if any.
+    pub fn copa_america_host(&self, year: u32) -> Option<&str> {
+        self.copa_america_hosts
+            .iter()
+            .find(|record| record.year == year)
+            .map(|record| record.nation_code.as_str())
+    }
+
     /// Nation codes ordered by ranking points, strongest first.
     pub fn ranked_nation_codes(&self) -> Vec<String> {
         let mut ranked = self.national_team_ranking.clone();
@@ -349,6 +478,7 @@ mod tests {
                 team_id: "team-1".to_string(),
                 team_name: "Alpha FC".to_string(),
                 value: 20.0,
+                is_real: true,
             }),
             assist_king: None,
             player_of_year: None,
@@ -375,6 +505,7 @@ mod tests {
                 team_id: "team-2".to_string(),
                 team_name: "Beta FC".to_string(),
                 value: 24.0,
+                is_real: true,
             }),
             assist_king: None,
             player_of_year: None,
