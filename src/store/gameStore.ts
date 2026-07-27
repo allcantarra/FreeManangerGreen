@@ -174,6 +174,7 @@ export type {
   WorldCupChampionData,
   EuroChampionData,
   CopaAmericaChampionData,
+  TournamentTopScorerData,
   SeasonPhase,
   TransferWindowStatus,
   TransferWindowContextData,

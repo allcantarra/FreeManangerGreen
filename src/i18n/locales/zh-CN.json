@@ -1288,7 +1288,10 @@
     "latestEuroChampion": "现任欧洲冠军",
     "euroEdition": "{{year}} 欧洲杯",
     "latestCopaAmericaChampion": "现任美洲杯冠军",
-    "copaAmericaEdition": "{{year}} 美洲杯"
+    "copaAmericaEdition": "{{year}} 美洲杯",
+    "worldCupTopScorer": "世界杯最佳射手",
+    "euroTopScorer": "欧洲杯最佳射手",
+    "copaAmericaTopScorer": "美洲杯最佳射手"
   },
   "boardObjectives": {
     "objective": {

@@ -631,6 +631,16 @@ fn announce_continental_champion_if_decided(
         }
     }
 
+    if let Some(winner) = crate::national_team::tournament_top_scorer(game, competition) {
+        let record = domain::world_history::TournamentTopScorerRecord { year, winner };
+        match config.kind {
+            ContinentalCupKind::Euro => game.world_history.record_euro_top_scorer(record),
+            ContinentalCupKind::CopaAmerica => {
+                game.world_history.record_copa_america_top_scorer(record)
+            }
+        }
+    }
+
     let mut params = std::collections::HashMap::new();
     params.insert("nation".to_string(), nation_name.clone());
     params.insert("year".to_string(), year.to_string());
@@ -838,6 +848,13 @@ mod tests {
         assert!(finals.knockout_rounds.iter().all(|round| round.completed));
         assert_eq!(game.world_history.copa_america_champions.len(), 1);
         assert!(game.messages.iter().any(|m| m.id.starts_with("copa-america-champion_")));
+        let top_scorer = game
+            .world_history
+            .copa_america_top_scorers
+            .first()
+            .expect("a top scorer is recorded once the tournament produces goals");
+        assert!(top_scorer.winner.value > 0.0);
+        assert!(top_scorer.winner.is_real);
     }
 
     #[test]
@@ -950,6 +967,13 @@ mod tests {
         assert!(finals.knockout_rounds.iter().all(|round| round.completed));
         assert_eq!(game.world_history.euro_champions.len(), 1);
         assert!(game.messages.iter().any(|m| m.id.starts_with("euro-champion_")));
+        let top_scorer = game
+            .world_history
+            .euro_top_scorers
+            .first()
+            .expect("a top scorer is recorded once the tournament produces goals");
+        assert!(top_scorer.winner.value > 0.0);
+        assert!(top_scorer.winner.is_real);
     }
 
     #[test]

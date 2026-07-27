@@ -1288,7 +1288,10 @@
     "latestEuroChampion": "Mevcut Avrupa Şampiyonu",
     "euroEdition": "{{year}} Avrupa Şampiyonası",
     "latestCopaAmericaChampion": "Mevcut Copa América Şampiyonu",
-    "copaAmericaEdition": "{{year}} Copa América"
+    "copaAmericaEdition": "{{year}} Copa América",
+    "worldCupTopScorer": "Dünya Kupası Gol Kralı",
+    "euroTopScorer": "Avrupa Şampiyonası Gol Kralı",
+    "copaAmericaTopScorer": "Copa América Gol Kralı"
   },
   "boardObjectives": {
     "objective": {

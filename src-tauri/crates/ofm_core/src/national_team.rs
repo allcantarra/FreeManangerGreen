@@ -14,9 +14,10 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Datelike, Utc};
-use domain::league::{Fixture, FixtureCompetition, FixtureStatus, GoalEvent, MatchResult};
+use domain::league::{Fixture, FixtureCompetition, FixtureStatus, GoalEvent, League, MatchResult};
 use domain::national_team::NationalTeam;
 use domain::player::Player;
+use domain::world_history::HistoricalPlayerAwardWinner;
 use rand::{Rng, RngExt};
 
 use crate::game::Game;
@@ -252,6 +253,70 @@ pub fn apply_live_match_report(
     apply_carry_back(game, &away_squad, report.away_goals, report.home_goals, rng);
 
     sync_national_fixture_result(game, &fixture_id);
+}
+
+/// Tally goals scored across every played fixture of a national-team
+/// tournament (World Cup/Euro/Copa América) and return its top scorer —
+/// called once the champion is decided, while the competition's fixtures
+/// (with their `home_scorers`/`away_scorers`) are still present. Ties break
+/// on `player_id` for determinism. `None` if nobody has scored yet (e.g. a
+/// tournament that was somehow decided without a single goal).
+pub fn tournament_top_scorer(
+    game: &Game,
+    competition: &League,
+) -> Option<HistoricalPlayerAwardWinner> {
+    let mut tally: HashMap<String, (u32, String)> = HashMap::new();
+    for fixture in &competition.fixtures {
+        let Some(result) = &fixture.result else {
+            continue;
+        };
+        for goal in &result.home_scorers {
+            let entry = tally
+                .entry(goal.player_id.clone())
+                .or_insert((0, fixture.home_team_id.clone()));
+            entry.0 += 1;
+            entry.1 = fixture.home_team_id.clone();
+        }
+        for goal in &result.away_scorers {
+            let entry = tally
+                .entry(goal.player_id.clone())
+                .or_insert((0, fixture.away_team_id.clone()));
+            entry.0 += 1;
+            entry.1 = fixture.away_team_id.clone();
+        }
+    }
+
+    let mut ranked: Vec<(String, u32, String)> = tally
+        .into_iter()
+        .map(|(player_id, (goals, team_id))| (player_id, goals, team_id))
+        .collect();
+    ranked.sort_by(|left, right| right.1.cmp(&left.1).then(left.0.cmp(&right.0)));
+    let (player_id, goals, team_id) = ranked.into_iter().next()?;
+    if goals == 0 {
+        return None;
+    }
+
+    let player_name = game
+        .players
+        .iter()
+        .find(|player| player.id == player_id)
+        .map(|player| player.full_name.clone())
+        .unwrap_or_else(|| player_id.clone());
+    let team_name = game
+        .national_teams
+        .iter()
+        .find(|team| team.id == team_id)
+        .map(|team| team.name.clone())
+        .unwrap_or_else(|| team_id.clone());
+
+    Some(HistoricalPlayerAwardWinner {
+        player_id,
+        player_name,
+        team_id,
+        team_name,
+        value: f64::from(goals),
+        is_real: true,
+    })
 }
 
 /// After a national-team tournament's draw or a knockout advance adds
@@ -960,5 +1025,68 @@ mod tests {
         // No fixture with this id exists anywhere — must be a no-op, not a panic.
         sync_national_fixture_result(&mut game, "does-not-exist");
         assert!(game.national_teams[0].fixtures.is_empty());
+    }
+
+    #[test]
+    fn tournament_top_scorer_tallies_goals_across_every_played_fixture() {
+        let mut game = empty_game();
+        game.players = vec![make_player("striker-1", 80), make_player("striker-2", 75)];
+        game.national_teams = vec![
+            make_national_team("nt-eng", "ENG", &["striker-1"]),
+            make_national_team("nt-bra", "BRA", &["striker-2"]),
+        ];
+
+        let mut fixture_a = make_tournament_fixture("f1", "cup-1", "nt-eng", "nt-bra", "2026-06-10");
+        fixture_a.status = FixtureStatus::Completed;
+        fixture_a.result = Some(MatchResult {
+            home_goals: 2,
+            away_goals: 1,
+            home_scorers: vec![
+                GoalEvent { player_id: "striker-1".to_string(), minute: 10 },
+                GoalEvent { player_id: "striker-1".to_string(), minute: 55 },
+            ],
+            away_scorers: vec![GoalEvent { player_id: "striker-2".to_string(), minute: 40 }],
+            report: None,
+            home_penalties: None,
+            away_penalties: None,
+        });
+        let mut fixture_b = make_tournament_fixture("f2", "cup-1", "nt-bra", "nt-eng", "2026-06-14");
+        fixture_b.status = FixtureStatus::Completed;
+        fixture_b.result = Some(MatchResult {
+            home_goals: 1,
+            away_goals: 1,
+            home_scorers: vec![GoalEvent { player_id: "striker-2".to_string(), minute: 20 }],
+            away_scorers: vec![GoalEvent { player_id: "striker-1".to_string(), minute: 70 }],
+            report: None,
+            home_penalties: None,
+            away_penalties: None,
+        });
+        let competition = make_tournament_competition("cup-1", vec![fixture_a, fixture_b]);
+
+        let winner = tournament_top_scorer(&game, &competition).expect("someone scored");
+
+        assert_eq!(winner.player_id, "striker-1");
+        assert_eq!(winner.value, 3.0, "3 goals across both fixtures beats striker-2's 2");
+        assert_eq!(winner.team_id, "nt-eng");
+        assert!(winner.is_real);
+    }
+
+    #[test]
+    fn tournament_top_scorer_is_none_when_nobody_scored() {
+        let game = empty_game();
+        let mut fixture = make_tournament_fixture("f1", "cup-1", "nt-eng", "nt-bra", "2026-06-10");
+        fixture.status = FixtureStatus::Completed;
+        fixture.result = Some(MatchResult {
+            home_goals: 0,
+            away_goals: 0,
+            home_scorers: vec![],
+            away_scorers: vec![],
+            report: None,
+            home_penalties: None,
+            away_penalties: None,
+        });
+        let competition = make_tournament_competition("cup-1", vec![fixture]);
+
+        assert!(tournament_top_scorer(&game, &competition).is_none());
     }
 }

@@ -27,8 +27,11 @@ import {
   derivePastChampions,
   deriveYoungestDebutant,
   latestCopaAmericaChampion,
+  latestCopaAmericaTopScorer,
   latestEuroChampion,
+  latestEuroTopScorer,
   latestWorldCupChampion,
+  latestWorldCupTopScorer,
   managerFullName,
 } from "./HallOfFameWorldTab.model";
 
@@ -74,8 +77,12 @@ export default function HallOfFameWorldTab({
   const latestChampion = latestWorldCupChampion(gameState);
   const latestEuro = latestEuroChampion(gameState);
   const latestCopaAmerica = latestCopaAmericaChampion(gameState);
+  const worldCupTopScorer = latestWorldCupTopScorer(gameState);
+  const euroTopScorer = latestEuroTopScorer(gameState);
+  const copaAmericaTopScorer = latestCopaAmericaTopScorer(gameState);
   const hasWorldCupRecords =
-    mostSuccessfulNations.length > 0 || Boolean(latestEuro) || Boolean(latestCopaAmerica);
+    mostSuccessfulNations.length > 0 || Boolean(latestEuro) || Boolean(latestCopaAmerica)
+    || Boolean(worldCupTopScorer) || Boolean(euroTopScorer) || Boolean(copaAmericaTopScorer);
 
   const biggestUpset = deriveBiggestUpset(gameState);
 
@@ -198,6 +205,33 @@ export default function HallOfFameWorldTab({
                 subtitle={t("hallOfFameWorld.copaAmericaEdition", { year: latestCopaAmerica.year })}
                 value={latestCopaAmerica.nation_name}
                 detail={countryName(latestCopaAmerica.nation_code, i18n.language)}
+              />
+            )}
+            {worldCupTopScorer && (
+              <RecordCard
+                icon={<Target className="h-5 w-5" />}
+                title={t("hallOfFameWorld.worldCupTopScorer")}
+                subtitle={t("hallOfFameWorld.worldCupEdition", { year: worldCupTopScorer.year })}
+                value={t("hallOfFameWorld.goalsValue", { goals: worldCupTopScorer.winner.value })}
+                detail={worldCupTopScorer.winner.player_name}
+              />
+            )}
+            {euroTopScorer && (
+              <RecordCard
+                icon={<Target className="h-5 w-5" />}
+                title={t("hallOfFameWorld.euroTopScorer")}
+                subtitle={t("hallOfFameWorld.euroEdition", { year: euroTopScorer.year })}
+                value={t("hallOfFameWorld.goalsValue", { goals: euroTopScorer.winner.value })}
+                detail={euroTopScorer.winner.player_name}
+              />
+            )}
+            {copaAmericaTopScorer && (
+              <RecordCard
+                icon={<Target className="h-5 w-5" />}
+                title={t("hallOfFameWorld.copaAmericaTopScorer")}
+                subtitle={t("hallOfFameWorld.copaAmericaEdition", { year: copaAmericaTopScorer.year })}
+                value={t("hallOfFameWorld.goalsValue", { goals: copaAmericaTopScorer.winner.value })}
+                detail={copaAmericaTopScorer.winner.player_name}
               />
             )}
           </div>

@@ -670,6 +670,11 @@ export interface HistoricalPlayerAwardWinnerData {
   is_real?: boolean;
 }
 
+export interface TournamentTopScorerData {
+  year: number;
+  winner: HistoricalPlayerAwardWinnerData;
+}
+
 export interface HistoricalSeasonAwardsRecordData {
   season: number;
   golden_boot?: HistoricalPlayerAwardWinnerData | null;
@@ -825,6 +830,9 @@ export interface GameStateData {
     season_awards?: HistoricalSeasonAwardsRecordData[];
     euro_champions?: EuroChampionData[];
     copa_america_champions?: CopaAmericaChampionData[];
+    world_cup_top_scorers?: TournamentTopScorerData[];
+    euro_top_scorers?: TournamentTopScorerData[];
+    copa_america_top_scorers?: TournamentTopScorerData[];
   };
   // Authored competition definitions (resolved at game creation; present on
   // imported worlds that ship their own competitions).

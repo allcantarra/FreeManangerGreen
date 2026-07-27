@@ -1288,7 +1288,10 @@
     "latestEuroChampion": "Champion d'Europe en Titre",
     "euroEdition": "Euro {{year}}",
     "latestCopaAmericaChampion": "Champion de la Copa América en Titre",
-    "copaAmericaEdition": "Copa América {{year}}"
+    "copaAmericaEdition": "Copa América {{year}}",
+    "worldCupTopScorer": "Meilleur Buteur de la Coupe du Monde",
+    "euroTopScorer": "Meilleur Buteur de l'Euro",
+    "copaAmericaTopScorer": "Meilleur Buteur de la Copa América"
   },
   "boardObjectives": {
     "objective": {

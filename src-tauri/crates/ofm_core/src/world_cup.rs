@@ -1737,6 +1737,14 @@ fn announce_champion_if_decided(
             nation_name: nation.clone(),
         });
 
+    if let Some(winner) = crate::national_team::tournament_top_scorer(game, competition) {
+        game.world_history
+            .record_world_cup_top_scorer(domain::world_history::TournamentTopScorerRecord {
+                year,
+                winner,
+            });
+    }
+
     let mut params = std::collections::HashMap::new();
     params.insert("nation".to_string(), nation);
     params.insert("year".to_string(), year.to_string());
@@ -2512,6 +2520,15 @@ mod tests {
             .expect("the champion is recorded for the hall of fame");
         assert_eq!(record.year, 2026);
         assert!(!record.nation_name.is_empty());
+
+        let top_scorer = game
+            .world_history
+            .world_cup_top_scorers
+            .first()
+            .expect("a top scorer is recorded once the tournament produces goals");
+        assert_eq!(top_scorer.year, 2026);
+        assert!(top_scorer.winner.value > 0.0);
+        assert!(top_scorer.winner.is_real);
     }
 
     #[test]

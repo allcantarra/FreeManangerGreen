@@ -9,6 +9,7 @@ import type {
   PlayerData,
   TeamData,
   TeamSeasonRecord,
+  TournamentTopScorerData,
   WorldCupChampionData,
 } from "../../store/gameStore";
 
@@ -579,6 +580,27 @@ export function latestEuroChampion(gameState: GameStateData): EuroChampionData |
 export function latestCopaAmericaChampion(gameState: GameStateData): CopaAmericaChampionData | null {
   const champions = gameState.world_history?.copa_america_champions ?? [];
   return [...champions].sort((left, right) => right.year - left.year)[0] ?? null;
+}
+
+/** Top scorer of the most recently played edition — goals are tallied per
+ * edition from that tournament's own real fixtures the moment its champion
+ * is decided, always `is_real: true`. Every past edition's top scorer is
+ * recorded (`world_history.*_top_scorers`, one per year), but this card only
+ * surfaces the latest — mirrors the "who's on top today" framing already
+ * used for `latestWorldCupChampion`/etc. */
+export function latestWorldCupTopScorer(gameState: GameStateData): TournamentTopScorerData | null {
+  const scorers = gameState.world_history?.world_cup_top_scorers ?? [];
+  return [...scorers].sort((left, right) => right.year - left.year)[0] ?? null;
+}
+
+export function latestEuroTopScorer(gameState: GameStateData): TournamentTopScorerData | null {
+  const scorers = gameState.world_history?.euro_top_scorers ?? [];
+  return [...scorers].sort((left, right) => right.year - left.year)[0] ?? null;
+}
+
+export function latestCopaAmericaTopScorer(gameState: GameStateData): TournamentTopScorerData | null {
+  const scorers = gameState.world_history?.copa_america_top_scorers ?? [];
+  return [...scorers].sort((left, right) => right.year - left.year)[0] ?? null;
 }
 
 // ---------------------------------------------------------------------------

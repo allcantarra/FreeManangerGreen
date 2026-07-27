@@ -1288,7 +1288,10 @@
     "latestEuroChampion": "Reigning European Champion",
     "euroEdition": "{{year}} European Championship",
     "latestCopaAmericaChampion": "Reigning Copa América Champion",
-    "copaAmericaEdition": "{{year}} Copa América"
+    "copaAmericaEdition": "{{year}} Copa América",
+    "worldCupTopScorer": "World Cup Top Scorer",
+    "euroTopScorer": "Euro Top Scorer",
+    "copaAmericaTopScorer": "Copa América Top Scorer"
   },
   "boardObjectives": {
     "objective": {

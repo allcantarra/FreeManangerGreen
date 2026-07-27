@@ -1288,7 +1288,10 @@
     "latestEuroChampion": "Действующий Чемпион Европы",
     "euroEdition": "Чемпионат Европы {{year}}",
     "latestCopaAmericaChampion": "Действующий Победитель Кубка Америки",
-    "copaAmericaEdition": "Копа Америка {{year}}"
+    "copaAmericaEdition": "Копа Америка {{year}}",
+    "worldCupTopScorer": "Лучший Бомбардир Чемпионата Мира",
+    "euroTopScorer": "Лучший Бомбардир Евро",
+    "copaAmericaTopScorer": "Лучший Бомбардир Копа Америка"
   },
   "boardObjectives": {
     "objective": {

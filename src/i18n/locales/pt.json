@@ -1288,7 +1288,10 @@
     "latestEuroChampion": "Atual Campeão Europeu",
     "euroEdition": "Campeonato da Europa {{year}}",
     "latestCopaAmericaChampion": "Atual Campeão da Copa América",
-    "copaAmericaEdition": "Copa América {{year}}"
+    "copaAmericaEdition": "Copa América {{year}}",
+    "worldCupTopScorer": "Melhor Marcador do Mundial",
+    "euroTopScorer": "Melhor Marcador do Europeu",
+    "copaAmericaTopScorer": "Melhor Marcador da Copa América"
   },
   "boardObjectives": {
     "objective": {

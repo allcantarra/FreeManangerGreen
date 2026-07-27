@@ -1288,7 +1288,10 @@
     "latestEuroChampion": "Amtierender Europameister",
     "euroEdition": "Europameisterschaft {{year}}",
     "latestCopaAmericaChampion": "Amtierender Copa-América-Sieger",
-    "copaAmericaEdition": "Copa América {{year}}"
+    "copaAmericaEdition": "Copa América {{year}}",
+    "worldCupTopScorer": "Torschützenkönig der WM",
+    "euroTopScorer": "Torschützenkönig der EM",
+    "copaAmericaTopScorer": "Torschützenkönig der Copa América"
   },
   "boardObjectives": {
     "objective": {

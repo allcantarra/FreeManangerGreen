@@ -28,6 +28,23 @@ pub struct WorldHistoryArchive {
     pub copa_america_champions: Vec<CopaAmericaChampionRecord>,
     #[serde(default)]
     pub copa_america_hosts: Vec<CopaAmericaHostRecord>,
+    /// Top scorer of each World Cup/Euro/Copa América edition actually played
+    /// out this save (goals tallied from that edition's own fixtures at the
+    /// moment its champion is decided) — always `is_real: true`, since it's
+    /// derived from real simulated matches, never fabricated backstory.
+    #[serde(default)]
+    pub world_cup_top_scorers: Vec<TournamentTopScorerRecord>,
+    #[serde(default)]
+    pub euro_top_scorers: Vec<TournamentTopScorerRecord>,
+    #[serde(default)]
+    pub copa_america_top_scorers: Vec<TournamentTopScorerRecord>,
+}
+
+/// The top scorer of one tournament edition.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct TournamentTopScorerRecord {
+    pub year: u32,
+    pub winner: HistoricalPlayerAwardWinner,
 }
 
 /// The host nation awarded a future World Cup.
@@ -365,6 +382,30 @@ impl WorldHistoryArchive {
             .iter()
             .find(|record| record.year == year)
             .map(|record| record.nation_code.as_str())
+    }
+
+    /// Record (or replace) a World Cup edition's top scorer.
+    pub fn record_world_cup_top_scorer(&mut self, record: TournamentTopScorerRecord) {
+        Self::upsert_top_scorer(&mut self.world_cup_top_scorers, record);
+    }
+
+    /// Record (or replace) a Euro edition's top scorer.
+    pub fn record_euro_top_scorer(&mut self, record: TournamentTopScorerRecord) {
+        Self::upsert_top_scorer(&mut self.euro_top_scorers, record);
+    }
+
+    /// Record (or replace) a Copa América edition's top scorer.
+    pub fn record_copa_america_top_scorer(&mut self, record: TournamentTopScorerRecord) {
+        Self::upsert_top_scorer(&mut self.copa_america_top_scorers, record);
+    }
+
+    fn upsert_top_scorer(records: &mut Vec<TournamentTopScorerRecord>, record: TournamentTopScorerRecord) {
+        if let Some(existing) = records.iter_mut().find(|existing| existing.year == record.year) {
+            *existing = record;
+        } else {
+            records.push(record);
+        }
+        records.sort_by(|left, right| right.year.cmp(&left.year));
     }
 
     /// Nation codes ordered by ranking points, strongest first.

@@ -1288,7 +1288,10 @@
     "latestEuroChampion": "Současný Mistr Evropy",
     "euroEdition": "Mistrovství Evropy {{year}}",
     "latestCopaAmericaChampion": "Současný Vítěz Copa América",
-    "copaAmericaEdition": "Copa América {{year}}"
+    "copaAmericaEdition": "Copa América {{year}}",
+    "worldCupTopScorer": "Nejlepší Střelec MS",
+    "euroTopScorer": "Nejlepší Střelec ME",
+    "copaAmericaTopScorer": "Nejlepší Střelec Copa América"
   },
   "boardObjectives": {
     "objective": {
