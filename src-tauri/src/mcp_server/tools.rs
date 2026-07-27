@@ -244,7 +244,7 @@ pub fn build_tool_router(context: &Arc<McpContext>, disabled: &[String]) -> OfmT
             simple_tool("ping", "Check if the MCP server is alive and responding"),
             |_context| {
                 Box::pin(async {
-                    Ok(text_result("Pong! OpenFoot Manager MCP server is alive.".to_string()))
+                    Ok(text_result("Pong! FreeManangerGreen MCP server is alive.".to_string()))
                 })
             },
         ));

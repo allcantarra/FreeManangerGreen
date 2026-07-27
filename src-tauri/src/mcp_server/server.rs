@@ -10,7 +10,7 @@ use crate::mcp_server::config::McpConfig;
 use crate::mcp_server::context::McpContext;
 use crate::mcp_server::tools::OfmToolRouter;
 
-/// The MCP server handler for OpenFoot Manager.
+/// The MCP server handler for FreeManangerGreen.
 ///
 /// Implements `rmcp::ServerHandler` which routes incoming `tools/call` requests
 /// to the appropriate tool function via the `ToolRouter`.
@@ -63,7 +63,7 @@ impl ServerHandler for OfmMcpHandler {
             .enable_tools()
             .build();
         rmcp::model::ServerInfo::new(capabilities).with_server_info(Implementation::new(
-            "OpenFoot Manager MCP Server",
+            "FreeManangerGreen MCP Server",
             env!("CARGO_PKG_VERSION"),
         ))
     }

@@ -18,7 +18,7 @@ use stats::BenchStats;
 #[derive(Parser)]
 #[command(
     name = "ofm-sim-bench",
-    about = "OpenFoot Manager — match simulation benchmarking & analysis tool"
+    about = "FreeManangerGreen — match simulation benchmarking & analysis tool"
 )]
 struct Cli {
     /// Number of games to simulate

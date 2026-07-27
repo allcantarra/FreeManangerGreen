@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 #[command(
     name = "ofm-cli",
     version,
-    about = "OpenFoot Manager — package authoring tool"
+    about = "FreeManangerGreen — package authoring tool"
 )]
 struct Cli {
     #[command(subcommand)]

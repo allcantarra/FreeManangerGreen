@@ -1,40 +1,39 @@
 <div align="center">
 
-![Openfoot logo](images/openfootlogo.svg)
+![Logo](images/openfootball.svg)
 
-[![License: GPL v3](https://img.shields.io/github/license/openfootmanager/openfootmanager
-)](https://www.gnu.org/licenses/gpl-3.0)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Rust](https://shields.io/badge/-Rust-FF4500?style=flat&logo=rust)](https://www.rust-lang.org/)
 [![Tauri](https://shields.io/badge/-Tauri-2E8B57?style=flat&logo=tauri)](https://tauri.app/)
 [![React](https://shields.io/badge/-React-1434A4?style=flat&logo=react)](https://react.dev/)
-[![CodeRabbit Pull Request Reviews](https://img.shields.io/coderabbit/prs/github/openfootmanager/openfootmanager?utm_source=oss&utm_medium=github&utm_campaign=openfootmanager%2Fopenfootmanager&labelColor=171717&color=FF570A&label=CodeRabbit+Reviews)](https://coderabbit.ai)
-[![Maintenance](https://img.shields.io/badge/Maintained%3F-yes-green.svg)](https://GitHub.com/openfootmanager/openfootmanager/graphs/commit-activity)
-[![Last commit](https://img.shields.io/github/last-commit/openfootmanager/openfootmanager)](https://github.com/openfootmanager/openfootmanager/commits/develop)
 
 **A free and open source football management simulation game**
 
-[Features](#features) • [Screenshots](#screenshots) • [Installation](#installation--development) • [Contributing](#contributing) • [License](#license)
-
-Join the community on Discord: https://discord.gg/2CXaesaukT
+[Features](#features) • [Screenshots](#screenshots) • [Installation](#installation--development) • [Credits](#credits--attribution) • [License](#license)
 
 </div>
 
 ---
 
-**Openfoot Manager** is a free and open source football/soccer manager game, licensed under the [GPLv3](LICENSE.md), inspired by the famous franchise Football Manager&trade;.
+**FreeManangerGreen** (working title: *Projeto Onze*) is a free, open source, non-commercial football/soccer manager game, licensed under [GPLv3](LICENSE.md), inspired by the famous franchise Football Manager&trade;.
+
+This project started as a fork of [OpenFootManager](https://github.com/openfootmanager/openfootmanager) and has since diverged with its own roadmap and feature set — see [Credits & Attribution](#credits--attribution) for the full story and required license notices. It is developed and maintained independently here; it has no organizational affiliation with the upstream OpenFootManager project.
 
 ## FEATURES
 
-- **Text-based match simulation** with event-driven commentary and score progression.
+- **Text-based match simulation** with event-driven commentary and score progression, playable live, as a spectator, or instantly resolved.
 - **Full squad management** for roles, depth planning, and player development decisions.
+- **National team management** — federation call-ups, squad selection, and live international fixtures alongside your club job.
+- **World Cup, Eurocopa, and Copa América** — real confederation-based qualifying, group-and-knockout finals, host bidding, and a persistent Hall of Fame of champions and top scorers.
 - **Transfer and contract workflows** to buy, sell, and negotiate player moves.
 - **Training and staff systems** to improve performance through coaching and planning.
 - **Dynamic inbox and news generation** that keeps you updated on club and world events.
 - **Scouting support** for discovering talent and evaluating future signings.
+- **Hall of Fame** — club, individual, manager, and national-team records derived from the world's real simulated history.
 - **Persistent game data** backed by SQLite for local saves and progression.
 - **Modern desktop app experience** built with Tauri + React for speed and low overhead.
-- **Multi-language support** with i18n foundations and community translation growth.
-- **Free and open source** under GPLv3, with community-driven development.
+- **Multi-language support** with i18n foundations across 11 locales.
+- **Free, open source, and non-commercial** under GPLv3.
 
 ## SCREENSHOTS
 
@@ -52,12 +51,14 @@ Click any image to open the full-size version.
 
 ## ARCHITECTURE
 
-OpenFootManager is built using modern web technologies:
+Built using modern web technologies:
 
-- **Rust**: Blazing-fast backend for the Match Simulation Engine and Game State.
-- **Tauri**: Lightweight desktop application shell.
-- **React + TypeScript + TailwindCSS**: A highly responsive frontend interface.
-- **SQLite**: Local persistence for game saves.
+- **Rust**: backend for the match simulation engine and game state.
+- **Tauri**: lightweight desktop application shell.
+- **React + TypeScript + TailwindCSS**: the frontend interface.
+- **SQLite**: local persistence for game saves.
+
+Architecture decisions and the project's own roadmap live under [`docs/onze/`](docs/onze/), including the ADRs that record why this project forked OpenFootManager and how it's evolved since.
 
 ## INSTALLATION & DEVELOPMENT
 
@@ -70,8 +71,8 @@ The game is still in early active development. To build and run the debug versio
 Clone the repository and install dependencies:
 
 ```bash
-git clone https://github.com/openfootmanager/openfootmanager.git
-cd openfootmanager
+git clone https://github.com/allcantarra/FreeManangerGreen.git
+cd FreeManangerGreen
 npm install
 ```
 
@@ -81,17 +82,7 @@ Run the development desktop app:
 npm run tauri dev
 ```
 
-## CONTRIBUTING
-
-Contributions are welcome. For full guidelines, read [CONTRIBUTING](CONTRIBUTING.md).
-
-If you want to discuss ideas, share feedback, or follow development more casually, join the Discord server: https://discord.gg/2CXaesaukT
-
-Quick contribution checklist:
-
-1. Open an Issue first for bugs, enhancements, or larger feature ideas.
-2. Work from a feature branch and open Pull Requests targeting `develop`.
-3. Run tests before submitting:
+Run tests:
 
 ```bash
 npm test
@@ -99,10 +90,17 @@ cd src-tauri
 cargo test --workspace
 ```
 
+## CREDITS & ATTRIBUTION
+
+This project began as a fork of **[OpenFootManager](https://github.com/openfootmanager/openfootmanager)**, copyright (C) 2020-2026 Pedrenrique G. Guimarães, itself licensed under GPLv3. The match simulation engine, core season loop, and original UI foundations trace back to that project. Full credit and thanks to its author and contributors — this project would not exist without that head start.
+
+This repository is developed independently going forward, with its own roadmap, features, and codebase changes, and carries no organizational link to the upstream project. As required by GPLv3, the original copyright notice is preserved below and in [LICENSE.md](LICENSE.md); this project's own modifications remain licensed under the same terms.
+
 ## LICENSE
 
-    Openfoot Manager - A free and open source soccer management game
-    Copyright (C) 2020-2026  Pedrenrique G. Guimarães
+    FreeManangerGreen — a free and open source soccer management game
+    Forked from Openfoot Manager, Copyright (C) 2020-2026 Pedrenrique G. Guimarães
+    Modifications Copyright (C) 2026 the FreeManangerGreen contributors
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -116,4 +114,4 @@ cargo test --workspace
     You should have received a copy of the GNU General Public License
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-Check [LICENSE](LICENSE.md) for more information.
+Check [LICENSE.md](LICENSE.md) for the full license text.
