@@ -134,7 +134,8 @@
     "worldEditor.staffRole.Scout",
     "worldEditor.staffSpecialization.Fitness",
     "worldEditor.staffAttr.coaching",
-    "packageBuild.patches"
+    "packageBuild.patches",
+    "hallOfFameWorld.timesCount"
   ],
   "fr": [
     "nations.pt",
@@ -256,7 +257,9 @@
     "worldEditor.sectionStaff",
     "worldEditor.staffClub",
     "worldEditor.staffSpecialization.Technique",
-    "packageBuild.patches"
+    "packageBuild.patches",
+    "hallOfFameWorld.pointsValue",
+    "hallOfFameWorld.timesCount"
   ],
   "it": [
     "nations.sn",
@@ -323,7 +326,8 @@
     "worldEditor.sectionStaff",
     "worldEditor.staffClub",
     "worldEditor.staffRole.Scout",
-    "worldEditor.staffSpecialization.Fitness"
+    "worldEditor.staffSpecialization.Fitness",
+    "hallOfFameWorld.timesCount"
   ],
   "es": [
     "nations.pt",
@@ -383,7 +387,9 @@
     "worldEditor.playerClub",
     "worldEditor.competitionSelector",
     "worldEditor.staffClub",
-    "worldEditor.staffSpecialization.Fitness"
+    "worldEditor.staffSpecialization.Fitness",
+    "hallOfFameWorld.pointsValue",
+    "hallOfFameWorld.timesCount"
   ],
   "pt-BR": [
     "nations.pt",
@@ -426,7 +432,9 @@
     "match.phases.Finished",
     "match.commentary.Goal.hattrick.headline",
     "squad.kitPatterns.Diagonal",
-    "packageBuild.patches"
+    "packageBuild.patches",
+    "hallOfFameWorld.pointsValue",
+    "hallOfFameWorld.timesCount"
   ],
   "pt": [
     "nations.pt",
@@ -467,10 +475,13 @@
     "match.phases.Finished",
     "match.commentary.Goal.hattrick.headline",
     "squad.kitPatterns.Diagonal",
-    "packageBuild.patches"
+    "packageBuild.patches",
+    "hallOfFameWorld.pointsValue",
+    "hallOfFameWorld.timesCount"
   ],
   "ru": [
-    "dashboard.recapTransferLine"
+    "dashboard.recapTransferLine",
+    "hallOfFameWorld.timesCount"
   ],
   "zh-CN": [
     "be.news.roundup.resultLine",
@@ -512,7 +523,9 @@
     "nations.gt",
     "nations.sv",
     "nations.sn",
-    "worldEditor.competitionFormat"
+    "worldEditor.competitionFormat",
+    "hallOfFameWorld.timesCount",
+    "hallOfFameWorld.copaAmericaEdition"
   ],
   "cs": [
     "dashboard.recapTransferLine",
@@ -560,6 +573,7 @@
     "nations.gh",
     "worldEditor.competitionSelectorRegion",
     "worldEditor.staffRole.label",
-    "worldSelect.packageAuthor"
+    "worldSelect.packageAuthor",
+    "hallOfFameWorld.timesCount"
   ]
 }

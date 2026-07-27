@@ -243,6 +243,58 @@ pub fn sorted_group_standings(group: &GroupState) -> Vec<StandingEntry> {
     sorted
 }
 
+/// Extract a qualified field from a set of completed groups: the top
+/// `per_group` finishers of each group (group winners ranked among
+/// themselves, then runners-up, and so on), plus the `best_remainders` next
+/// placed finishers across every group ("best thirds"-style backfill).
+/// Shared by knockout-bracket seeding (`maybe_seed_knockout_from_groups`) and
+/// any caller that needs the same ranked extraction to feed a *separate*
+/// competition instead (e.g. continental-cup qualifying feeding its finals).
+pub fn qualified_field_by_rank(
+    groups: &[GroupState],
+    per_group: usize,
+    best_remainders: usize,
+) -> Vec<String> {
+    let per_group = per_group.max(1);
+    let mut qualifiers_by_rank: Vec<Vec<StandingEntry>> = vec![Vec::new(); per_group];
+    let mut remainder_pool: Vec<StandingEntry> = Vec::new();
+    for group in groups {
+        for (rank, entry) in sorted_group_standings(group)
+            .into_iter()
+            .take(per_group + 1)
+            .enumerate()
+        {
+            if rank < per_group {
+                qualifiers_by_rank[rank].push(entry);
+            } else {
+                remainder_pool.push(entry);
+            }
+        }
+    }
+
+    let rank_order = |a: &StandingEntry, b: &StandingEntry| {
+        b.points
+            .cmp(&a.points)
+            .then(b.goal_difference().cmp(&a.goal_difference()))
+            .then(b.goals_for.cmp(&a.goals_for))
+    };
+    let mut qualifiers: Vec<String> = Vec::new();
+    for mut rank_entries in qualifiers_by_rank {
+        rank_entries.sort_by(rank_order);
+        qualifiers.extend(rank_entries.into_iter().map(|entry| entry.team_id));
+    }
+    if best_remainders > 0 {
+        remainder_pool.sort_by(rank_order);
+        qualifiers.extend(
+            remainder_pool
+                .into_iter()
+                .take(best_remainders)
+                .map(|entry| entry.team_id),
+        );
+    }
+    qualifiers
+}
+
 fn is_knockout_fixture(league: &League, fixture_id: &str) -> bool {
     league
         .knockout_rounds
@@ -302,6 +354,14 @@ fn maybe_seed_knockout_from_groups(league: &mut League) {
     if !league.knockout_rounds.is_empty() {
         return;
     }
+    // The real CONMEBOL rule crosses this competition's group stage with the
+    // Copa Libertadores' (its third-placed finishers drop into a Sul-Americana
+    // playoff instead of being eliminated), which this generic single-league
+    // seeder can't express. `continental_crossover` seeds it instead once both
+    // group stages are done.
+    if league.id == crate::continental_crossover::SUDAMERICANA_ID {
+        return;
+    }
     let group_stage_complete = league
         .fixtures
         .iter()
@@ -316,43 +376,7 @@ fn maybe_seed_knockout_from_groups(league: &mut League) {
     // placed finishers across all groups can also qualify ("best thirds").
     let per_group = (league.rules.group_qualifiers_per_group.max(1)) as usize;
     let best_remainders = league.rules.group_best_third_qualifiers as usize;
-
-    let mut qualifiers_by_rank: Vec<Vec<StandingEntry>> = vec![Vec::new(); per_group];
-    let mut remainder_pool: Vec<StandingEntry> = Vec::new();
-    for group in &league.groups {
-        for (rank, entry) in sorted_group_standings(group)
-            .into_iter()
-            .take(per_group + 1)
-            .enumerate()
-        {
-            if rank < per_group {
-                qualifiers_by_rank[rank].push(entry);
-            } else {
-                remainder_pool.push(entry);
-            }
-        }
-    }
-
-    let rank_order = |a: &StandingEntry, b: &StandingEntry| {
-        b.points
-            .cmp(&a.points)
-            .then(b.goal_difference().cmp(&a.goal_difference()))
-            .then(b.goals_for.cmp(&a.goals_for))
-    };
-    let mut qualifiers: Vec<String> = Vec::new();
-    for mut rank_entries in qualifiers_by_rank {
-        rank_entries.sort_by(rank_order);
-        qualifiers.extend(rank_entries.into_iter().map(|entry| entry.team_id));
-    }
-    if best_remainders > 0 {
-        remainder_pool.sort_by(rank_order);
-        qualifiers.extend(
-            remainder_pool
-                .into_iter()
-                .take(best_remainders)
-                .map(|entry| entry.team_id),
-        );
-    }
+    let qualifiers = qualified_field_by_rank(&league.groups, per_group, best_remainders);
     if qualifiers.len() < 2 {
         return;
     }

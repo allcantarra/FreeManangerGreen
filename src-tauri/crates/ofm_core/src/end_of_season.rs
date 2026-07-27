@@ -178,7 +178,7 @@ fn division_prize_money(position: u32, tier: u32) -> i64 {
 /// Final standings and pyramid tier for every league-table competition, falling
 /// back to the legacy single league. Tier is the rank by `priority` among the
 /// leagues sharing a country; standalone leagues are tier 0.
-fn division_standings_with_tiers(game: &Game) -> Vec<(Vec<StandingEntry>, u32)> {
+fn division_standings_with_tiers(game: &Game) -> Vec<(Vec<StandingEntry>, u32, String)> {
     use std::collections::BTreeMap;
 
     let leagues: Vec<&League> = if game.competitions.is_empty() {
@@ -202,15 +202,15 @@ fn division_standings_with_tiers(game: &Game) -> Vec<(Vec<StandingEntry>, u32)> 
         }
     }
 
-    let mut divisions: Vec<(Vec<StandingEntry>, u32)> = Vec::new();
+    let mut divisions: Vec<(Vec<StandingEntry>, u32, String)> = Vec::new();
     for mut group in by_country.into_values() {
         group.sort_by_key(|league| league.priority);
         for (tier, league) in group.into_iter().enumerate() {
-            divisions.push((league.sorted_standings(), tier as u32));
+            divisions.push((league.sorted_standings(), tier as u32, league.name.clone()));
         }
     }
     for league in standalone {
-        divisions.push((league.sorted_standings(), 0));
+        divisions.push((league.sorted_standings(), 0, league.name.clone()));
     }
     divisions
 }
@@ -700,6 +700,14 @@ fn manage_international_calendar(
     qualified_field: Option<Vec<String>>,
 ) {
     if world_cup_due {
+        // The tournament fills the break; clear any stale window friendlies
+        // *before* scheduling it — the schedule call mirrors the World Cup's
+        // own fixtures onto `NationalTeam.fixtures` (so the human manager's
+        // nation can play them live), and clearing afterwards would wipe
+        // that mirror out immediately.
+        for national_team in game.national_teams.iter_mut() {
+            national_team.fixtures.clear();
+        }
         if !game
             .competitions
             .iter()
@@ -711,10 +719,6 @@ fn manage_international_calendar(
                 &crate::world_cup::FORMAT_48,
                 qualified_field,
             );
-        }
-        // The tournament fills the break; clear any stale window friendlies.
-        for national_team in game.national_teams.iter_mut() {
-            national_team.fixtures.clear();
         }
         return;
     }
@@ -984,10 +988,10 @@ pub fn process_end_of_season(game: &mut Game) -> EndOfSeasonSummary {
     let divisions = division_standings_with_tiers(game);
     let user_division_tier = divisions
         .iter()
-        .find(|(standings, _)| standings.iter().any(|s| s.team_id == user_team_id))
-        .map(|(_, tier)| *tier)
+        .find(|(standings, _, _)| standings.iter().any(|s| s.team_id == user_team_id))
+        .map(|(_, tier, _)| *tier)
         .unwrap_or(0);
-    for (division_standings, tier) in divisions {
+    for (division_standings, tier, competition_name) in divisions {
         for (idx, standing) in division_standings.iter().enumerate() {
             if let Some(team) = game.teams.iter_mut().find(|t| t.id == standing.team_id) {
                 let position = (idx + 1) as u32;
@@ -1002,6 +1006,10 @@ pub fn process_end_of_season(game: &mut Game) -> EndOfSeasonSummary {
                     lost: standing.lost,
                     goals_for: standing.goals_for,
                     goals_against: standing.goals_against,
+                    // A season actually played out in this career, not
+                    // fabricated backstory — belongs in the Hall of Fame.
+                    is_real: true,
+                    competition_name: Some(competition_name.clone()),
                 });
                 // Reset form
                 team.form.clear();
@@ -1058,6 +1066,9 @@ pub fn process_end_of_season(game: &mut Game) -> EndOfSeasonSummary {
                 appearances: player.stats.appearances,
                 goals: player.stats.goals,
                 assists: player.stats.assists,
+                // A season actually played out in this career, not
+                // fabricated backstory.
+                is_real: true,
             });
         }
     }

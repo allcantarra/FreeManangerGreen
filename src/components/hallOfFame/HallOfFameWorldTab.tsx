@@ -1,4 +1,4 @@
-import { Globe, Medal, Trophy, UserRound } from "lucide-react";
+import { Award, Clock, Flame, Globe, Medal, Percent, Repeat, Shield, ShieldCheck, Swords, Target, Trophy, UserRound, Zap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 
@@ -6,8 +6,30 @@ import type { GameStateData } from "../../store/gameStore";
 import { countryName } from "../../lib/countries";
 import { Badge, Card, CardBody, CardHeader, CountryFlag, TeamLogo } from "../ui";
 import {
+  deriveAllTimeTopScorer,
+  deriveBestCampaigns,
+  deriveBestIndividualSeason,
+  deriveBestManagerWinRate,
+  deriveBiggestUpset,
+  deriveBiggestWin,
   deriveHallOfFameLegends,
+  deriveHistoricalTopScorers,
+  deriveLongestManagerTenure,
+  deriveLongestTitleStreaks,
+  deriveMostAppearances,
+  deriveMostExpensiveTransfer,
+  deriveMostGoldenBoots,
+  deriveMostRecentUnbeatenChampions,
+  deriveMostSuccessfulWorldCupNations,
+  deriveMostTitledClubs,
+  deriveMostTitledManager,
+  deriveOneClubHero,
   derivePastChampions,
+  deriveYoungestDebutant,
+  latestCopaAmericaChampion,
+  latestEuroChampion,
+  latestWorldCupChampion,
+  managerFullName,
 } from "./HallOfFameWorldTab.model";
 
 interface HallOfFameWorldTabProps {
@@ -24,7 +46,46 @@ export default function HallOfFameWorldTab({
   const { t, i18n } = useTranslation();
   const legends = deriveHallOfFameLegends(gameState);
   const champions = derivePastChampions(gameState);
+  const topScorers = deriveHistoricalTopScorers(gameState);
   const worldCupChampions = gameState.world_history?.world_cup_champions ?? [];
+
+  const mostTitled = deriveMostTitledClubs(gameState).slice(0, 6);
+  const bestCampaigns = deriveBestCampaigns(gameState).slice(0, 4);
+  const titleStreaks = deriveLongestTitleStreaks(gameState).slice(0, 4);
+  const unbeatenChampions = deriveMostRecentUnbeatenChampions(gameState).slice(0, 4);
+  const biggestWin = deriveBiggestWin(gameState);
+
+  const allTimeTopScorer = deriveAllTimeTopScorer(gameState);
+  const mostAppearances = deriveMostAppearances(gameState);
+  const bestSeason = deriveBestIndividualSeason(gameState);
+  const mostGoldenBoots = deriveMostGoldenBoots(gameState);
+  const oneClubHero = deriveOneClubHero(gameState);
+  const recordTransfer = deriveMostExpensiveTransfer(gameState);
+  const youngestDebutant = deriveYoungestDebutant(gameState);
+
+  const mostTitledManager = deriveMostTitledManager(gameState);
+  const bestManagerWinRate = deriveBestManagerWinRate(gameState);
+  const longestManagerTenure = deriveLongestManagerTenure(gameState);
+
+  const hasManagerRecords =
+    Boolean(mostTitledManager) || Boolean(bestManagerWinRate) || Boolean(longestManagerTenure);
+
+  const mostSuccessfulNations = deriveMostSuccessfulWorldCupNations(gameState).slice(0, 5);
+  const latestChampion = latestWorldCupChampion(gameState);
+  const latestEuro = latestEuroChampion(gameState);
+  const latestCopaAmerica = latestCopaAmericaChampion(gameState);
+  const hasWorldCupRecords =
+    mostSuccessfulNations.length > 0 || Boolean(latestEuro) || Boolean(latestCopaAmerica);
+
+  const biggestUpset = deriveBiggestUpset(gameState);
+
+  const hasClubRecords =
+    mostTitled.length > 0 || bestCampaigns.length > 0 || titleStreaks.length > 0
+    || unbeatenChampions.length > 0 || Boolean(biggestWin);
+  const hasIndividualRecords =
+    Boolean(allTimeTopScorer) || Boolean(mostAppearances) || Boolean(bestSeason)
+    || Boolean(mostGoldenBoots) || Boolean(oneClubHero) || Boolean(recordTransfer)
+    || Boolean(youngestDebutant);
 
   return (
     <div className="space-y-5">
@@ -93,6 +154,245 @@ export default function HallOfFameWorldTab({
         </section>
       )}
 
+      {hasWorldCupRecords && (
+        <section className="space-y-4">
+          <h3 className="text-lg font-heading font-bold uppercase tracking-wide text-gray-900 dark:text-gray-100">
+            {t("hallOfFameWorld.worldCupRecords")}
+          </h3>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {mostSuccessfulNations.map((entry, index) => (
+              <RecordCard
+                key={`nation-${entry.nationCode}`}
+                icon={<Globe className="h-5 w-5" />}
+                title={
+                  index === 0
+                    ? t("hallOfFameWorld.mostSuccessfulNation")
+                    : t("hallOfFameWorld.worldCupRank", { rank: index + 1 })
+                }
+                value={t("hallOfFameWorld.titlesCount", { count: entry.titles })}
+                detail={entry.nationName}
+              />
+            ))}
+            {latestChampion && (
+              <RecordCard
+                icon={<Trophy className="h-5 w-5" />}
+                title={t("hallOfFameWorld.latestWorldCupChampion")}
+                subtitle={t("hallOfFameWorld.worldCupEdition", { year: latestChampion.year })}
+                value={latestChampion.nation_name}
+                detail={countryName(latestChampion.nation_code, i18n.language)}
+              />
+            )}
+            {latestEuro && (
+              <RecordCard
+                icon={<Trophy className="h-5 w-5" />}
+                title={t("hallOfFameWorld.latestEuroChampion")}
+                subtitle={t("hallOfFameWorld.euroEdition", { year: latestEuro.year })}
+                value={latestEuro.nation_name}
+                detail={countryName(latestEuro.nation_code, i18n.language)}
+              />
+            )}
+            {latestCopaAmerica && (
+              <RecordCard
+                icon={<Trophy className="h-5 w-5" />}
+                title={t("hallOfFameWorld.latestCopaAmericaChampion")}
+                subtitle={t("hallOfFameWorld.copaAmericaEdition", { year: latestCopaAmerica.year })}
+                value={latestCopaAmerica.nation_name}
+                detail={countryName(latestCopaAmerica.nation_code, i18n.language)}
+              />
+            )}
+          </div>
+        </section>
+      )}
+
+      {biggestUpset && (
+        <section className="space-y-4">
+          <h3 className="text-lg font-heading font-bold uppercase tracking-wide text-gray-900 dark:text-gray-100">
+            {t("hallOfFameWorld.notableMoments")}
+          </h3>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <RecordCard
+              icon={<Swords className="h-5 w-5" />}
+              title={t("hallOfFameWorld.zebraOfTheYear")}
+              subtitle={biggestUpset.competitionName}
+              value={t("hallOfFameWorld.reputationGapValue", { gap: biggestUpset.reputationGap })}
+              detail={`${biggestUpset.winnerTeamName} ${biggestUpset.winnerGoals}-${biggestUpset.loserGoals} ${biggestUpset.loserTeamName}`}
+            />
+          </div>
+        </section>
+      )}
+
+      {hasClubRecords && (
+        <section className="space-y-4">
+          <h3 className="text-lg font-heading font-bold uppercase tracking-wide text-gray-900 dark:text-gray-100">
+            {t("hallOfFameWorld.clubRecords")}
+          </h3>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {mostTitled.map((entry) => (
+              <RecordCard
+                key={`titled-${entry.team.id}-${entry.competitionName}`}
+                icon={<Trophy className="h-5 w-5" />}
+                title={t("hallOfFameWorld.mostTitled")}
+                subtitle={entry.competitionName}
+                value={t("hallOfFameWorld.titlesCount", { count: entry.titles })}
+                detail={entry.team.name}
+                onClick={() => onSelectTeam?.(entry.team.id)}
+              />
+            ))}
+            {bestCampaigns.map((entry) => (
+              <RecordCard
+                key={`campaign-${entry.team.id}-${entry.competitionName}`}
+                icon={<Zap className="h-5 w-5" />}
+                title={t("hallOfFameWorld.bestCampaign")}
+                subtitle={entry.competitionName}
+                value={t("hallOfFameWorld.pointsValue", { points: entry.points })}
+                detail={`${entry.team.name} · ${t("hallOfFameWorld.seasonLabel", { season: entry.record.season })}`}
+                onClick={() => onSelectTeam?.(entry.team.id)}
+              />
+            ))}
+            {titleStreaks.map((entry) => (
+              <RecordCard
+                key={`streak-${entry.team.id}-${entry.competitionName}`}
+                icon={<Repeat className="h-5 w-5" />}
+                title={t("hallOfFameWorld.longestStreak")}
+                subtitle={entry.competitionName}
+                value={t("hallOfFameWorld.streakCount", { count: entry.streak })}
+                detail={`${entry.team.name} · ${entry.startSeason}-${entry.endSeason}`}
+                onClick={() => onSelectTeam?.(entry.team.id)}
+              />
+            ))}
+            {unbeatenChampions.map((entry) => (
+              <RecordCard
+                key={`unbeaten-${entry.team.id}-${entry.competitionName}`}
+                icon={<ShieldCheck className="h-5 w-5" />}
+                title={t("hallOfFameWorld.lastUnbeaten")}
+                subtitle={entry.competitionName}
+                value={t("hallOfFameWorld.seasonLabel", { season: entry.record.season })}
+                detail={entry.team.name}
+                onClick={() => onSelectTeam?.(entry.team.id)}
+              />
+            ))}
+            {biggestWin && (
+              <RecordCard
+                icon={<Flame className="h-5 w-5" />}
+                title={t("hallOfFameWorld.biggestWin")}
+                subtitle={biggestWin.competitionName}
+                value={`${biggestWin.homeGoals}-${biggestWin.awayGoals}`}
+                detail={`${biggestWin.homeTeamName} × ${biggestWin.awayTeamName}`}
+              />
+            )}
+          </div>
+        </section>
+      )}
+
+      {hasIndividualRecords && (
+        <section className="space-y-4">
+          <h3 className="text-lg font-heading font-bold uppercase tracking-wide text-gray-900 dark:text-gray-100">
+            {t("hallOfFameWorld.individualRecords")}
+          </h3>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {allTimeTopScorer && (
+              <RecordCard
+                icon={<Target className="h-5 w-5" />}
+                title={t("hallOfFameWorld.allTimeTopScorer")}
+                value={t("hallOfFameWorld.goalsValue", { goals: allTimeTopScorer.total })}
+                detail={allTimeTopScorer.player.full_name}
+                onClick={() => onSelectPlayer?.(allTimeTopScorer.player.id)}
+              />
+            )}
+            {mostAppearances && (
+              <RecordCard
+                icon={<Shield className="h-5 w-5" />}
+                title={t("hallOfFameWorld.mostAppearances")}
+                value={mostAppearances.total.toString()}
+                detail={mostAppearances.player.full_name}
+                onClick={() => onSelectPlayer?.(mostAppearances.player.id)}
+              />
+            )}
+            {bestSeason && (
+              <RecordCard
+                icon={<Zap className="h-5 w-5" />}
+                title={t("hallOfFameWorld.bestSeason")}
+                subtitle={t("hallOfFameWorld.seasonLabel", { season: bestSeason.season })}
+                value={t("hallOfFameWorld.goalsValue", { goals: bestSeason.goals })}
+                detail={`${bestSeason.player.full_name} · ${bestSeason.teamName}`}
+                onClick={() => onSelectPlayer?.(bestSeason.player.id)}
+              />
+            )}
+            {mostGoldenBoots && (
+              <RecordCard
+                icon={<Award className="h-5 w-5" />}
+                title={t("hallOfFameWorld.mostGoldenBoots")}
+                value={t("hallOfFameWorld.timesCount", { count: mostGoldenBoots.count })}
+                detail={mostGoldenBoots.playerName}
+                onClick={() => onSelectPlayer?.(mostGoldenBoots.playerId)}
+              />
+            )}
+            {oneClubHero && (
+              <RecordCard
+                icon={<Medal className="h-5 w-5" />}
+                title={t("hallOfFameWorld.oneClubHero")}
+                subtitle={oneClubHero.teamName}
+                value={t("hallOfFameWorld.appearancesValue", { appearances: oneClubHero.appearances })}
+                detail={oneClubHero.player.full_name}
+                onClick={() => onSelectPlayer?.(oneClubHero.player.id)}
+              />
+            )}
+            {recordTransfer && (
+              <RecordCard
+                icon={<Trophy className="h-5 w-5" />}
+                title={t("hallOfFameWorld.recordTransfer")}
+                value={recordTransfer.transfer.fee.toLocaleString(i18n.language)}
+                detail={`${recordTransfer.playerName} · ${recordTransfer.fromTeamName} → ${recordTransfer.toTeamName}`}
+              />
+            )}
+            {youngestDebutant && (
+              <RecordCard
+                icon={<UserRound className="h-5 w-5" />}
+                title={t("hallOfFameWorld.youngestDebutant")}
+                value={t("hallOfFameWorld.ageValue", { age: youngestDebutant.ageYears })}
+                detail={`${youngestDebutant.player.full_name} · ${youngestDebutant.teamName}`}
+                onClick={() => onSelectPlayer?.(youngestDebutant.player.id)}
+              />
+            )}
+          </div>
+        </section>
+      )}
+
+      {hasManagerRecords && (
+        <section className="space-y-4">
+          <h3 className="text-lg font-heading font-bold uppercase tracking-wide text-gray-900 dark:text-gray-100">
+            {t("hallOfFameWorld.managerRecords")}
+          </h3>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {mostTitledManager && (
+              <RecordCard
+                icon={<Trophy className="h-5 w-5" />}
+                title={t("hallOfFameWorld.mostTitledManager")}
+                value={t("hallOfFameWorld.titlesCount", { count: mostTitledManager.trophies })}
+                detail={managerFullName(mostTitledManager.manager)}
+              />
+            )}
+            {bestManagerWinRate && (
+              <RecordCard
+                icon={<Percent className="h-5 w-5" />}
+                title={t("hallOfFameWorld.bestWinRate")}
+                value={t("hallOfFameWorld.winRateValue", { percent: bestManagerWinRate.winRatePercent })}
+                detail={`${managerFullName(bestManagerWinRate.manager)} · ${t("hallOfFameWorld.matchesManaged", { count: bestManagerWinRate.matches })}`}
+              />
+            )}
+            {longestManagerTenure && (
+              <RecordCard
+                icon={<Clock className="h-5 w-5" />}
+                title={t("hallOfFameWorld.longestTenure")}
+                subtitle={longestManagerTenure.teamName}
+                value={t("hallOfFameWorld.yearsValue", { years: longestManagerTenure.years })}
+                detail={managerFullName(longestManagerTenure.manager)}
+              />
+            )}
+          </div>
+        </section>
+      )}
+
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-lg font-heading font-bold uppercase tracking-wide text-gray-900 dark:text-gray-100">
@@ -121,6 +421,7 @@ export default function HallOfFameWorldTab({
                       type="button"
                       onClick={() => onSelectPlayer?.(legend.player.id)}
                       className="text-left transition-colors hover:text-primary-500"
+                      data-testid={`legend-select-${legend.player.id}`}
                     >
                       {legend.player.full_name}
                     </button>
@@ -203,6 +504,7 @@ export default function HallOfFameWorldTab({
                       type="button"
                       onClick={() => onSelectTeam?.(champion.team.id)}
                       className="mt-1 text-left text-xl font-heading font-bold uppercase tracking-wide text-accent-500 transition-colors hover:text-accent-400"
+                      data-testid={`champion-select-${champion.team.id}-${champion.season}`}
                     >
                       {champion.team.name}
                     </button>
@@ -248,6 +550,56 @@ export default function HallOfFameWorldTab({
           </div>
         )}
       </section>
+
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-lg font-heading font-bold uppercase tracking-wide text-gray-900 dark:text-gray-100">
+            {t("hallOfFameWorld.pastTopScorers")}
+          </h3>
+          <Badge variant="primary" size="md">{topScorers.length}</Badge>
+        </div>
+
+        {topScorers.length === 0 ? (
+          <Card>
+            <CardBody className="py-10 text-center text-sm text-gray-500 dark:text-gray-400">
+              {t("hallOfFameWorld.noTopScorers")}
+            </CardBody>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            {topScorers.map((entry) => (
+              <Card key={`${entry.winner.player_id}-${entry.season}`} accent="primary">
+                <CardBody className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-heading font-bold uppercase tracking-[0.2em] text-gray-400 dark:text-gray-500">
+                      {t("hallOfFameWorld.seasonLabel", { season: entry.season })}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => onSelectPlayer?.(entry.winner.player_id)}
+                      className="mt-1 text-left text-xl font-heading font-bold uppercase tracking-wide text-primary-500 transition-colors hover:text-primary-400"
+                    >
+                      {entry.winner.player_name}
+                    </button>
+                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                      {entry.winner.team_name}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <StatTile
+                      label={t("hallOfFameWorld.goals")}
+                      value={entry.winner.value.toString()}
+                    />
+                    <div className="rounded-xl bg-primary-100 p-3 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">
+                      <Target className="h-6 w-6" />
+                    </div>
+                  </div>
+                </CardBody>
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
@@ -271,6 +623,47 @@ function SummaryTile({ icon, label, value }: SummaryTileProps) {
         {value}
       </p>
     </div>
+  );
+}
+
+interface RecordCardProps {
+  icon: ReactNode;
+  title: string;
+  subtitle?: string;
+  value: string;
+  detail: string;
+  onClick?: () => void;
+}
+
+function RecordCard({ icon, title, subtitle, value, detail, onClick }: RecordCardProps) {
+  return (
+    <Card accent="accent">
+      <CardBody className="flex items-center justify-between gap-4">
+        <div>
+          <p className="text-xs font-heading font-bold uppercase tracking-[0.2em] text-gray-400 dark:text-gray-500">
+            {title}
+            {subtitle ? ` · ${subtitle}` : ""}
+          </p>
+          <p className="mt-1 text-xl font-heading font-bold uppercase tracking-wide text-accent-500">
+            {value}
+          </p>
+          {onClick ? (
+            <button
+              type="button"
+              onClick={onClick}
+              className="mt-1 text-left text-sm text-gray-500 transition-colors hover:text-accent-500 dark:text-gray-400"
+            >
+              {detail}
+            </button>
+          ) : (
+            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{detail}</p>
+          )}
+        </div>
+        <div className="rounded-xl bg-accent-100 p-3 text-accent-600 dark:bg-accent-900/40 dark:text-accent-300">
+          {icon}
+        </div>
+      </CardBody>
+    </Card>
   );
 }
 

@@ -25,6 +25,29 @@ pub use round_summary::{
     build_round_summary,
 };
 
+/// Schedule and simulate Euro/Copa América on their own calendar triggers,
+/// and process whatever fixtures of either are due today. Both self-filter
+/// by date/year, so this is a no-op most days.
+fn process_continental_cups_due(game: &mut Game, today: &str) {
+    let Some(today_dt) = crate::schedule::date_str_to_utc(today) else {
+        return;
+    };
+    let euro = crate::continental_cup::euro_config();
+    let copa_america = crate::continental_cup::copa_america_config();
+
+    crate::continental_cup::schedule_continental_cup_qualifying_if_due(game, today_dt, &euro);
+    crate::continental_cup::schedule_continental_cup_finals_if_due(game, today_dt, &euro);
+    crate::continental_cup::schedule_continental_cup_finals_if_due(game, today_dt, &copa_america);
+
+    crate::continental_cup::process_continental_cup_fixtures_due(game, today, &mut rand::rng(), &euro);
+    crate::continental_cup::process_continental_cup_fixtures_due(
+        game,
+        today,
+        &mut rand::rng(),
+        &copa_america,
+    );
+}
+
 /// Progress injury recovery by one day for all currently injured players.
 /// Players with 1 day remaining are cleared (fully recovered).
 fn progress_injury_recovery(game: &mut Game) {
@@ -159,10 +182,18 @@ where
         }
     }
 
+    // Libertadores → Sul-Americana crossover: once both group stages are
+    // complete, seeds the Sul-Americana's playoff round (its own auto-seed
+    // is suppressed for this reason in group_stage.rs).
+    crate::continental_crossover::process_group_stage_crossovers(game);
+    crate::intercontinental_cup::process_intercontinental_cup(game);
+    crate::club_world_cup::process_club_world_cup(game);
+
     // National-team football: window friendlies and any running World Cup.
     // Both self-filter by date, so they are no-ops on other days.
     crate::national_team::process_national_team_fixtures_due(game, &today, &mut rand::rng());
     crate::world_cup::process_world_cup_fixtures_due(game, &today, &mut rand::rng());
+    process_continental_cups_due(game, &today);
 
     crate::contracts::process_contract_expiries(game);
 
@@ -190,6 +221,7 @@ where
     crate::firing::check_manager_firing(game);
     crate::ai_hiring::process_vacant_ai_clubs(game);
     crate::job_offers::check_job_offers(game);
+    crate::national_team_offers::check_national_team_offers(game);
 
     debug!("[turn] process_day {}: complete, advancing clock", today);
     game.clock.advance_days(1);
@@ -223,9 +255,19 @@ pub fn finish_live_match_day(game: &mut Game) {
     news::generate_weekly_digest_news(game, &today);
     news::generate_pre_match_messages(game, &today);
 
+    // Playing a live club match today must not stall national-team football
+    // for everyone else — these self-filter by date, so they're no-ops on
+    // days without a window fixture.
+    crate::national_team::process_national_team_fixtures_due(game, &today, &mut rand::rng());
+    crate::world_cup::process_world_cup_fixtures_due(game, &today, &mut rand::rng());
+    process_continental_cups_due(game, &today);
+    crate::intercontinental_cup::process_intercontinental_cup(game);
+    crate::club_world_cup::process_club_world_cup(game);
+
     crate::firing::check_manager_firing(game);
     crate::ai_hiring::process_vacant_ai_clubs(game);
     crate::job_offers::check_job_offers(game);
+    crate::national_team_offers::check_national_team_offers(game);
 
     game.clock.advance_days(1);
     game.sync_legacy_league();
@@ -494,7 +536,8 @@ where
 
     let home_data = build_engine_team(game, &home_team_id);
     let away_data = build_engine_team(game, &away_team_id);
-    let config = engine::MatchConfig::default();
+    let mut config = engine::MatchConfig::default();
+    config.day_form_spread = engine::DAY_FORM_SPREAD_DEFAULT;
     let mut report = engine::simulate(&home_data, &away_data, &config);
     // A level knockout tie must produce a winner: resolve it with a simulated
     // shootout so the home side no longer advances by default on a draw.

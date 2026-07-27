@@ -171,6 +171,9 @@ export type {
   LeagueData,
   NationalTeamData,
   WorldRegionData,
+  WorldCupChampionData,
+  EuroChampionData,
+  CopaAmericaChampionData,
   SeasonPhase,
   TransferWindowStatus,
   TransferWindowContextData,
@@ -184,6 +187,8 @@ export type {
   ScoutingAssignment,
   YouthScoutingAssignment,
   GameStateData,
+  HistoricalPlayerAwardWinnerData,
+  HistoricalSeasonAwardsRecordData,
 } from './types';
 
 interface GameStore {
