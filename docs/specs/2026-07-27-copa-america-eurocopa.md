@@ -1,6 +1,66 @@
 # Copa América e Eurocopa
 
-Status: aprovado, aguardando plano de implementação.
+Status: aprovado (com adendo de retrofit da Copa do Mundo), aguardando
+implementação.
+
+## Adendo — retrofit de interatividade (Onda 0)
+
+Achado durante a implementação: a Copa do Mundo hoje é **100% auto-simulada**,
+inclusive a partida da própria seleção do usuário —
+`process_world_cup_fixtures_due` chama `play_national_match`/
+`play_national_knockout_match` pra toda partida sem checar
+`game.manager.national_team_id`, diferente de `process_national_team_fixtures_due`
+(que explicitamente pula a seleção do usuário pro fluxo interativo). Isso
+acontece porque fixtures de Copa do Mundo vivem só no objeto da competição
+(`game.competitions`), nunca em `NationalTeam.fixtures` — e o roteamento de
+"partida hoje" (`scheduled_user_national_fixture` em `time_advancement.rs`)
+só olha `NationalTeam.fixtures`.
+
+Decisão (usuário, 2026-07-27): Copa do Mundo, Eurocopa e Copa América devem
+ser todas jogáveis ao vivo pra seleção do usuário. Isso vira uma **Onda 0**,
+antes da Eurocopa/Copa América em si — um mecanismo compartilhado que também
+conserta a Copa do Mundo.
+
+### Design da Onda 0
+
+**Espelhamento de fixture, não um pipeline novo.** Em vez de duplicar telas/
+comandos de partida ao vivo pra "fixture de competição", cada fixture de
+Copa do Mundo/Euro/Copa América gerada pelo sorteio ganha uma cópia (mesmo
+`Fixture.id`, mesmo `Fixture.competition_id` = id real da competição, não
+mais o placeholder de amistoso) empurrada em **ambas** `NationalTeam.fixtures`
+(casa e fora) — hoje o amistoso só grava na seleção mandante; eliminatória
+precisa achar a fixture independente de mando de campo. Isso faz o
+roteamento existente (`scheduled_user_national_fixture` →
+`start_national_team_live_match`/`finish_national_team_live_match`, toda a
+tela de `MatchSimulation.tsx` já generalizada na Fase 5) funcionar sem
+nenhuma mudança de frontend.
+
+Mudanças concretas:
+1. `process_world_cup_fixtures_due` (existente) e o novo
+   `process_continental_cup_fixtures_due` ganham parâmetro `skip_nation_id`
+   (mesmo padrão de `process_national_team_fixtures_due_except`), checando
+   home **e** away da fixture (fixture de competição não tem "dono" único
+   como a de amistoso).
+2. Sorteio de cada torneio (Copa do Mundo, Euro, Copa América) passa a
+   espelhar toda fixture criada em `NationalTeam.fixtures` das duas
+   seleções envolvidas, com `competition_id` apontando pra competição real.
+3. Novo helper `sync_national_fixture_result(game, fixture_id, result)`:
+   ao terminar uma partida ao vivo, além de atualizar a cópia da seleção do
+   usuário (já feito por `apply_live_match_report`), localiza e atualiza a
+   cópia da outra seleção **e** a fixture original na competição (por
+   `Fixture.id` compartilhado), disparando
+   `group_stage::process_completed_fixture` +
+   `schedule::advance_knockout_competition_round` +
+   `announce_champion_if_decided` sobre a competição — sem isso o chaveamento
+   e a apuração de campeão do torneio parariam de avançar quando a partida
+   é jogada ao vivo em vez de auto-simulada.
+4. `apply_live_match_report` (em `national_team.rs`) passa a chamar esse
+   helper quando `fixture.competition_id` não é o placeholder de amistoso.
+
+Escopo desta onda: só o mecanismo + retrofit da Copa do Mundo (testável
+isoladamente, já que ela existe e tem elenco/calendário reais pra validar
+contra). Eurocopa/Copa América (Ondas A/B) nascem usando esse mecanismo
+desde o primeiro dia, sem retrofit próprio depois.
 
 ## Contexto
 
@@ -145,6 +205,10 @@ repescagem intercontinental continuam bespoke ali.
 ### 7. Ordem de entrega
 
 Mesmo entrando "as duas juntas" nesta spec, a implementação é sequenciada:
+0. **Onda 0** — mecanismo de espelhamento de fixture + retrofit da Copa do
+   Mundo (ver adendo no topo). Pré-requisito das outras duas: sem isso,
+   Euro/Copa América nasceriam com a mesma limitação que acabamos de achar
+   na Copa do Mundo.
 1. **Onda A** — módulo `continental_cup.rs` genérico + Eurocopa completa
    (caso mais complexo: eliminatória real + melhores terceiros). Valida a
    abstração.
