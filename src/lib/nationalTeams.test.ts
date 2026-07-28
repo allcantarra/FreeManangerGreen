@@ -111,6 +111,38 @@ describe("getNationalTeamFixtures", () => {
     expect(ids).toContain("wc-final");
     expect(ids).not.toContain("club-fixture");
   });
+
+  it("de-duplicates a tournament fixture mirrored onto both nations and the competition itself", () => {
+    // Mirrors the real shape produced by the backend's fixture-mirroring
+    // retrofit: the same World Cup fixture is pushed onto BOTH
+    // participating nations' `.fixtures` (unlike a friendly, stored on the
+    // home nation only) *and* still lives on the competition's own fixture
+    // list — previously rendered three times with the same React key.
+    const sharedFixture = ntFixture({
+      id: "wc-final",
+      home_team_id: "nt-eng",
+      away_team_id: "nt-bra",
+    });
+    const state = gameState({
+      national_teams: [
+        nationalTeam({ id: "nt-eng", fixtures: [sharedFixture] }),
+        nationalTeam({ id: "nt-bra", fixtures: [sharedFixture] }),
+      ],
+      competitions: [
+        {
+          id: "wc-2026",
+          name: "World Cup 2026",
+          kind: "InternationalNation",
+          season: 2026,
+          fixtures: [sharedFixture],
+          standings: [],
+        },
+      ],
+    } as Partial<GameStateData>);
+
+    const ids = getNationalTeamFixtures(state).map((f) => f.id);
+    expect(ids).toEqual(["wc-final"]);
+  });
 });
 
 describe("getNationalTeamName", () => {

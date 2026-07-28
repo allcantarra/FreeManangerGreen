@@ -333,14 +333,23 @@ export default function MainMenu() {
   }, []);
 
   // Check if a game is already active (e.g. loaded by MCP --mcp-auto-start before frontend mounted)
+  // `start_new_game` puts a game in memory but never saves it or sets a save
+  // id — only `select_team`/`load_game` do that — so an active game with no
+  // save id yet is one that's still mid-way through the "pick a team" step
+  // (e.g. this component remounted between the two calls). Resuming
+  // straight to the dashboard in that case would strand the manager
+  // unemployed forever, since nothing else ever re-prompts team selection.
   useEffect(() => {
-    invoke<GameStateData>("get_active_game")
-      .then((state) => {
+    Promise.all([
+      invoke<GameStateData>("get_active_game"),
+      invoke<string | null>("get_active_save_id").catch(() => null),
+    ])
+      .then(([state, saveId]) => {
         const mgrName = `${state.manager.first_name} ${state.manager.last_name}`;
         applyExtraTranslations(state.extra_translations);
         setGameState(state);
         setGameActive(true, mgrName);
-        navigate("/dashboard");
+        navigate(saveId ? "/dashboard" : "/select-team");
       })
       .catch(() => {
         // No active game — stay on menu
@@ -352,11 +361,12 @@ export default function MainMenu() {
     const unlisten = listen("game-state-changed", async () => {
       try {
         const state = await invoke<GameStateData>("get_active_game");
+        const saveId = await invoke<string | null>("get_active_save_id").catch(() => null);
         const mgrName = `${state.manager.first_name} ${state.manager.last_name}`;
         applyExtraTranslations(state.extra_translations);
         setGameState(state);
         setGameActive(true, mgrName);
-        navigate("/dashboard");
+        navigate(saveId ? "/dashboard" : "/select-team");
       } catch {
         // Game not actually active — ignore
       }

@@ -880,6 +880,42 @@ describe("MainMenu", () => {
     expect(openUrlMock).toHaveBeenCalledWith("https://github.com/allcantarra/FreeManangerGreen");
   });
 
+  describe("resuming an active game on mount", () => {
+    const activeGameState = {
+      manager: { first_name: "Ana", last_name: "Silva" },
+      extra_translations: {},
+    };
+
+    it("routes to team selection instead of the dashboard when the active game has no save yet", async () => {
+      mockedInvoke.mockImplementation(async (command: string) => {
+        if (command === "get_active_game") return activeGameState;
+        if (command === "get_active_save_id") return null;
+        return null;
+      });
+
+      render(<MainMenu />);
+
+      await waitFor(() => {
+        expect(navigateMock).toHaveBeenCalledWith("/select-team");
+      });
+      expect(navigateMock).not.toHaveBeenCalledWith("/dashboard");
+    });
+
+    it("routes straight to the dashboard once the active game has been saved", async () => {
+      mockedInvoke.mockImplementation(async (command: string) => {
+        if (command === "get_active_game") return activeGameState;
+        if (command === "get_active_save_id") return "save-1";
+        return null;
+      });
+
+      render(<MainMenu />);
+
+      await waitFor(() => {
+        expect(navigateMock).toHaveBeenCalledWith("/dashboard");
+      });
+    });
+  });
+
   describe("profile confirm modal", () => {
     const mockProfile: ManagerProfile = {
       id: "profile-1",

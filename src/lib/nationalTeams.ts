@@ -5,9 +5,18 @@ import type {
 } from "../store/gameStore";
 
 /**
- * All national-team fixtures: window friendlies (stored on the home nation)
- * plus any national-team tournament (e.g. the World Cup), which lives as an
- * InternationalNation competition.
+ * All national-team fixtures: window friendlies (stored on the home nation
+ * only) plus any national-team tournament (World Cup/Euro/Copa América),
+ * which lives as an InternationalNation competition.
+ *
+ * Tournament fixtures are also mirrored onto BOTH participating nations'
+ * `NationalTeam.fixtures` (so the live-match router can find the user's own
+ * match regardless of which side they were drawn on — see
+ * `national_team::mirror_competition_fixtures_into_national_teams` on the
+ * backend). That means the same tournament fixture can appear up to three
+ * times across the two sources below (home nation's copy, away nation's
+ * copy, and the competition's own fixture) — deduped here by `id`, the
+ * stable key shared across every copy.
  */
 export function getNationalTeamFixtures(
   gameState: Pick<GameStateData, "national_teams" | "competitions">,
@@ -18,7 +27,15 @@ export function getNationalTeamFixtures(
   const tournamentFixtures = (gameState.competitions ?? [])
     .filter((competition) => competition.kind === "InternationalNation")
     .flatMap((competition) => competition.fixtures);
-  return [...windowFixtures, ...tournamentFixtures];
+
+  const seenIds = new Set<string>();
+  const deduped: FixtureData[] = [];
+  for (const fixture of [...windowFixtures, ...tournamentFixtures]) {
+    if (seenIds.has(fixture.id)) continue;
+    seenIds.add(fixture.id);
+    deduped.push(fixture);
+  }
+  return deduped;
 }
 
 type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
