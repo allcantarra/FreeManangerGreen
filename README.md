@@ -1,6 +1,6 @@
 <div align="center">
 
-![Logo](images/openfootball.svg)
+![Logo](images/OpenFreeManager.png)
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Rust](https://shields.io/badge/-Rust-FF4500?style=flat&logo=rust)](https://www.rust-lang.org/)
