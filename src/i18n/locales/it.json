@@ -25,7 +25,8 @@
     "openDiscord": "Apri la comunità Discord",
     "openGithub": "Apri il repository GitHub",
     "mainMenu": "Menu principale",
-    "worldEditor": "Editor Mondo"
+    "worldEditor": "Editor Mondo",
+    "discordComingSoon": "Community Discord — prossimamente"
   },
   "managerProfiles": {
     "saveConfirm": {

@@ -29,8 +29,7 @@ import {
   Package,
 } from "lucide-react";
 
-const DISCORD_INVITE_URL = "https://discord.gg/2CXaesaukT";
-const GITHUB_REPO_URL = "https://github.com/openfootmanager/openfootmanager";
+const GITHUB_REPO_URL = "https://github.com/allcantarra/FreeManangerGreen";
 
 function DiscordIcon({ className }: { className?: string }) {
   return (
@@ -714,7 +713,7 @@ export default function MainMenu() {
         <div className="bg-white dark:bg-navy-800 p-8 rounded-b-2xl shadow-xl dark:shadow-2xl border border-gray-200 dark:border-navy-600 border-t-0 transition-all duration-500">
           {/* Logo */}
           <img
-            src="/openfootlogo.svg"
+            src="/freemanangergreen_wordmark.png"
             alt={t("app.name")}
             className="text-center w-full h-full object-cover"
           />
@@ -888,10 +887,10 @@ export default function MainMenu() {
       <div className="absolute bottom-3 left-4 flex items-center gap-1">
         <button
           type="button"
-          aria-label={t("menu.openDiscord")}
-          title={t("menu.openDiscord")}
-          onClick={() => { void openUrl(DISCORD_INVITE_URL); }}
-          className="p-1.5 rounded-lg text-gray-400 dark:text-gray-600 hover:text-[#5865F2] dark:hover:text-[#7289DA] hover:bg-gray-100 dark:hover:bg-navy-700 transition-colors"
+          aria-label={t("menu.discordComingSoon")}
+          title={t("menu.discordComingSoon")}
+          disabled
+          className="p-1.5 rounded-lg text-gray-300 dark:text-gray-700 cursor-not-allowed"
         >
           <DiscordIcon className="w-5 h-5" />
         </button>

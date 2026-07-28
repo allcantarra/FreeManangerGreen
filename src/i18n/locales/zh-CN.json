@@ -25,7 +25,8 @@
     "openDiscord": "打开 Discord 社区",
     "openGithub": "打开 GitHub 仓库",
     "mainMenu": "主菜单",
-    "worldEditor": "世界编辑器"
+    "worldEditor": "世界编辑器",
+    "discordComingSoon": "Discord 社区 — 敬请期待"
   },
   "managerProfiles": {
     "saveConfirm": {

@@ -184,7 +184,7 @@ export default function DashboardSidebar({
           >
             <div className="w-8 h-8 flex items-center justify-center">
               <img
-                src="../../openfootball.svg"
+                src="../../freemanangergreen_badge.png"
                 alt={appName}
                 className="w-8 h-8"
               />

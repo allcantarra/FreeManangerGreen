@@ -25,7 +25,8 @@
     "openDiscord": "Discord topluluğunu aç",
     "openGithub": "GitHub deposunu aç",
     "mainMenu": "Ana Menü",
-    "worldEditor": "Dünya Editörü"
+    "worldEditor": "Dünya Editörü",
+    "discordComingSoon": "Discord topluluğu — yakında"
   },
   "managerProfiles": {
     "saveConfirm": {

@@ -860,14 +860,14 @@ describe("MainMenu", () => {
     expect(localStorage.getItem("ofm-generated-history-depth-years")).toBe("12");
   });
 
-  it("opens the Discord invite in the system browser when the Discord link is clicked", async () => {
+  it("shows the Discord community link as disabled (coming soon)", async () => {
     render(<MainMenu />);
 
-    const discordButton = await screen.findByRole("button", { name: "menu.openDiscord" });
+    const discordButton = await screen.findByRole("button", { name: "menu.discordComingSoon" });
+    expect(discordButton).toBeDisabled();
     fireEvent.click(discordButton);
 
-    expect(openUrlMock).toHaveBeenCalledTimes(1);
-    expect(openUrlMock).toHaveBeenCalledWith("https://discord.gg/2CXaesaukT");
+    expect(openUrlMock).not.toHaveBeenCalled();
   });
 
   it("opens the GitHub repository in the system browser when the GitHub link is clicked", async () => {
@@ -877,7 +877,7 @@ describe("MainMenu", () => {
     fireEvent.click(githubButton);
 
     expect(openUrlMock).toHaveBeenCalledTimes(1);
-    expect(openUrlMock).toHaveBeenCalledWith("https://github.com/openfootmanager/openfootmanager");
+    expect(openUrlMock).toHaveBeenCalledWith("https://github.com/allcantarra/FreeManangerGreen");
   });
 
   describe("profile confirm modal", () => {
