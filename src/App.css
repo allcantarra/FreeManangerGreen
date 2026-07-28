@@ -21,17 +21,19 @@
   --font-sans: "Inter", "Avenir", "Helvetica", "Arial", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
   --font-heading: "Barlow Condensed", "Inter", "Arial Narrow", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
 
-  /* Primary: Emerald Green */
-  --color-primary-50: #ecfdf5;
-  --color-primary-100: #d1fae5;
-  --color-primary-200: #a7f3d0;
-  --color-primary-300: #6ee7b7;
-  --color-primary-400: #34d399;
-  --color-primary-500: #10b981;
-  --color-primary-600: #059669;
-  --color-primary-700: #047857;
-  --color-primary-800: #065f46;
-  --color-primary-900: #064e3b;
+  /* Primary: Pitch Green — a deeper, more saturated football-turf green,
+     deliberately not Tailwind's stock "Emerald" (#10b981), which reads as
+     generic SaaS/fintech green rather than this game's own identity. */
+  --color-primary-50: #eafbf0;
+  --color-primary-100: #cdf3dc;
+  --color-primary-200: #9de6bc;
+  --color-primary-300: #64d294;
+  --color-primary-400: #34b975;
+  --color-primary-500: #189a56;
+  --color-primary-600: #0f7d44;
+  --color-primary-700: #0c6438;
+  --color-primary-800: #0b4f2f;
+  --color-primary-900: #093f27;
 
   /* Accent: Gold */
   --color-accent-50: #fffbeb;
@@ -50,11 +52,13 @@
   --color-success-500: #05a87d;
   --color-success-600: #059669;
 
-  /* Navy (dark mode backgrounds) */
-  --color-navy-900: #0a1128;
-  --color-navy-800: #131b33;
-  --color-navy-700: #1a2340;
-  --color-navy-600: #243054;
+  /* Navy (dark mode backgrounds) — "Pitch Night": a green-black instead of
+     the blue-black most dark-mode apps default to, so dark mode still
+     reads as this game's own rather than a generic dashboard. */
+  --color-navy-900: #0a140f;
+  --color-navy-800: #10201a;
+  --color-navy-700: #16302d;
+  --color-navy-600: #1e3f30;
 }
 
 @layer base {
@@ -69,6 +73,15 @@
   h5,
   h6 {
     font-family: var(--font-heading);
+  }
+
+  /* Replace the browser/OS default blue focus ring with the game's own
+     palette everywhere — inputs, selects, buttons, links — so no screen
+     ever shows an unbranded blue outline, without needing every component
+     to opt in individually. */
+  :focus-visible {
+    outline: 2px solid var(--color-primary-500);
+    outline-offset: 2px;
   }
 }
 
